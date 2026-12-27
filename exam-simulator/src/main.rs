@@ -1,5 +1,5 @@
 use exam_simulator::{console::Console, text};
-use gpui_kit::*;
+use gpui_kit::{component::Theme, *};
 
 actions!(exam_simulator, [Quit]);
 
@@ -22,8 +22,16 @@ fn main() {
                 }),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| Console::default()))
-                .detach_and_log_err(cx);
+            gpui_kit::open_window(options, cx, |window, cx| {
+                Theme::sync_system_appearance(Some(window), cx);
+                window
+                    .observe_window_appearance(|window, cx| {
+                        Theme::sync_system_appearance(Some(window), cx)
+                    })
+                    .detach();
+                cx.new(|_| Console::default())
+            })
+            .detach_and_log_err(cx);
             cx.activate(true);
         });
 }
