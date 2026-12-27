@@ -2,7 +2,7 @@
 
 在本機練習選擇題考試的 macOS App。題目、考試時間與及格標準都來自你自己的 JSON 題庫，所以不限於特定考試。以 Rust 和 [gpui-kit](https://github.com/longbridge/gpui-kit) 開發。
 
-> 開發中：目前有考前主控台，可以匯入並檢查題庫。還不能開始考試。
+> 開發中：目前可以匯入題庫並逐題作答。還不能交卷、計分和計時。
 
 ## 使用
 
@@ -14,7 +14,7 @@
 
 完成後，雙擊 `dist/Exam Simulator.app` 就能開啟，之後不必再用終端機。也可以把它拖到「應用程式」資料夾。
 
-按 **Import JSON…** 選擇題庫。可以先用 `questions/lpic1-101.json` 試試看。
+按 **Import JSON…** 選擇題庫。可以先用 `questions/lpic1-101.json` 試試看。題庫沒有問題時，按 **Start exam** 開始作答；前後切換題目時會保留答案，回到主控台後則不保留。
 
 App 沒有以 Apple 開發者帳號簽署，把它直接傳到別台 Mac 時可能會被系統擋下；請在那台 Mac 上自行打包。
 
