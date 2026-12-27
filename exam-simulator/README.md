@@ -1,0 +1,81 @@
+# Exam Simulator
+
+在本機練習選擇題考試的 macOS App。題目、考試時間與及格標準都來自你自己的 JSON 題庫，所以不限於特定考試。以 Rust 和 [gpui-kit](https://github.com/longbridge/gpui-kit) 開發。
+
+> 開發中：目前有考前主控台，可以匯入並檢查題庫。還不能開始考試。
+
+## 使用
+
+第一次要先打包 App，需要 macOS 15 以上、Xcode Command Line Tools 和 [Rust](https://rustup.rs/) 1.100 以上：
+
+```sh
+./package-macos.sh
+```
+
+完成後，雙擊 `dist/Exam Simulator.app` 就能開啟，之後不必再用終端機。也可以把它拖到「應用程式」資料夾。
+
+按 **Import JSON…** 選擇題庫。可以先用 `questions/lpic1-101.json` 試試看。
+
+App 沒有以 Apple 開發者帳號簽署，把它直接傳到別台 Mac 時可能會被系統擋下；請在那台 Mac 上自行打包。
+
+## 題庫格式
+
+檔案使用 UTF-8 編碼的 JSON：
+
+```json
+{
+  "title": "範例測驗",
+  "durationMinutes": 30,
+  "passPercent": 60,
+  "questions": [
+    {
+      "id": "q1",
+      "topic": "文法",
+      "type": "single",
+      "text": "She ___ to school every day.",
+      "options": ["go", "goes", "going"],
+      "answer": [2],
+      "explanation": "主詞是第三人稱單數，現在式動詞加 es。"
+    }
+  ]
+}
+```
+
+| 欄位 | 必填 | 說明 |
+|---|---|---|
+| `title` | 是 | 考試名稱 |
+| `durationMinutes` | 是 | 考試時間，大於 0 的整數（分鐘） |
+| `passPercent` | 是 | 及格的答對率，0 到 100 |
+| `questions` | 是 | 至少一題 |
+
+每一題：
+
+| 欄位 | 必填 | 說明 |
+|---|---|---|
+| `id` | 是 | 不可重複的代號 |
+| `type` | 是 | `single`（單選）或 `multiple`（複選） |
+| `text` | 是 | 題目；換行寫成 `\n` |
+| `options` | 是 | 至少兩個選項 |
+| `answer` | 是 | 正確選項的編號，**第一個選項是 1**；單選也要用陣列，例如 `[2]` |
+| `topic` | 否 | 所屬主題 |
+| `explanation` | 否 | 解析 |
+
+格式有錯時，主控台會一次列出所有問題的位置，例如：
+
+```
+2 problems in my-bank.json
+durationMinutes must be a whole number greater than 0
+Question 5: answer must use numbers from 1 to 4 (the first option is 1)
+```
+
+## 範例題庫
+
+`questions/lpic1-101.json` 的 10 題是依 [LPIC-1 101 考試大綱](https://www.lpi.org/our-certifications/exam-101-objectives/)自行編寫的練習題，不是真實考題，也與 LPI 無關。`passPercent` 是練習用的設定，不是 LPI 的及格標準。
+
+請不要提交真實考題或受保密條款限制的題庫。
+
+## 測試
+
+```sh
+cargo test
+```
