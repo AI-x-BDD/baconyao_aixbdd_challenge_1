@@ -1958,6 +1958,7 @@ name = "exam-simulator"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "serde",
  "serde_json",
  "typst",
  "typst-as-lib",

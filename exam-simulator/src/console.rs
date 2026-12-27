@@ -13,12 +13,14 @@ use gpui_kit::{prelude::*, *};
 
 use crate::bank::{self, Bank};
 use crate::exam::Exam;
+use crate::settings::Settings;
 use crate::text;
 
 pub struct Console {
     import: Import,
     minutes: Entity<InputState>,
     exam: Option<Entity<Exam>>,
+    settings_open: bool,
 }
 
 enum Import {
@@ -35,6 +37,7 @@ impl Console {
             import: Import::None,
             minutes,
             exam: None,
+            settings_open: false,
         }
     }
 
@@ -85,7 +88,7 @@ impl Console {
                     .gap_1()
                     .child(text::MINUTES)
                     .child(
-                        div().flex().w(px(160.)).child(
+                        div().flex().w(rems(10.)).child(
                             NumberInput::new(&self.minutes).accessibility_label(text::MINUTES),
                         ),
                     )
@@ -131,11 +134,40 @@ impl Console {
 }
 
 impl Render for Console {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Some(exam) = &self.exam {
-            return exam.clone().into_any_element();
-        }
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let settings = Settings::get(cx);
+        window.set_rem_size(settings.font_size.pixels());
+        let content = match &self.exam {
+            Some(exam) => exam.clone().into_any_element(),
+            None => self.render_start_screen(cx).into_any_element(),
+        };
 
+        // The settings stay within reach during the exam.
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(
+                div().flex().justify_end().px_6().pt_4().child(
+                    Button::new("settings")
+                        .ghost()
+                        .label(text::SETTINGS)
+                        .toggled(self.settings_open)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.settings_open = !this.settings_open;
+                            cx.notify();
+                        })),
+                ),
+            )
+            .when(self.settings_open, |this| {
+                this.child(settings.render_panel(cx))
+            })
+            .child(div().flex_1().min_h_0().child(content))
+    }
+}
+
+impl Console {
+    fn render_start_screen(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
         let status = |label: String| {
@@ -208,6 +240,5 @@ impl Render for Console {
             .when(matches!(self.import, Import::Loaded(_)), |this| {
                 this.child(self.render_start(cx))
             })
-            .into_any_element()
     }
 }

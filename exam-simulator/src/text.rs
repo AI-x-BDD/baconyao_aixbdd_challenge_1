@@ -5,9 +5,31 @@ use std::time::Duration;
 
 use crate::bank::Bank;
 use crate::score::Score;
+use crate::settings::{Appearance, FontSize};
 
 pub const APP_NAME: &str = "Exam Simulator";
 pub const QUIT: &str = "Quit Exam Simulator";
+pub const SETTINGS: &str = "Settings";
+pub const FONT_SIZE: &str = "Font size";
+pub const APPEARANCE: &str = "Appearance";
+
+pub fn font_size(size: FontSize) -> &'static str {
+    match size {
+        FontSize::Small => "Small",
+        FontSize::Medium => "Medium",
+        FontSize::Large => "Large",
+        FontSize::ExtraLarge => "Extra large",
+    }
+}
+
+pub fn appearance(appearance: Appearance) -> &'static str {
+    match appearance {
+        Appearance::System => "System",
+        Appearance::Light => "Light",
+        Appearance::Dark => "Dark",
+    }
+}
+
 pub const QUESTION_BANK: &str = "Question bank";
 pub const IMPORT: &str = "Import JSON…";
 pub const NO_BANK: &str = "No question bank yet. Import a JSON file to begin.";

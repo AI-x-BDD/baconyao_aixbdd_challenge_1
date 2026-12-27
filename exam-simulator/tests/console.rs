@@ -2,8 +2,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use exam_simulator::console::Console;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
-use gpui_kit::{AppContext, ElementId, TestAppContext, WindowHandle, base::Root};
+use gpui_kit::{AppContext, ElementId, TestAppContext, WindowHandle, base::Root, px};
 
 fn open(cx: &mut TestAppContext) -> WindowHandle<Root> {
     cx.update(gpui_kit::init);
@@ -367,4 +368,34 @@ fn the_review_can_be_exported_as_a_pdf(cx: &mut TestAppContext) {
     std::fs::remove_file(&file).unwrap();
     assert!(message.starts_with("Saved to "), "{message}");
     assert!(pdf.starts_with(b"%PDF"));
+}
+
+#[gpui_kit::test]
+fn settings_can_change_during_the_exam(cx: &mut TestAppContext) {
+    let window = open(cx);
+    import(window, Some(sample()), cx);
+    click(window, "start", cx);
+    click(window, ("option", 1usize), cx);
+    pass_time(60, cx);
+    let rem_size = |cx: &mut TestAppContext| {
+        cx.update_window(window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.rem_size()
+        })
+        .unwrap()
+    };
+    assert_eq!(rem_size(cx), px(16.));
+
+    click(window, "settings", cx);
+    click(window, ("font-size", 3usize), cx);
+    click(window, ("appearance", 2usize), cx);
+    assert_eq!(rem_size(cx), px(24.));
+    assert!(cx.update(|cx| cx.theme().is_dark()));
+    click(window, ("appearance", 1usize), cx);
+    assert!(!cx.update(|cx| cx.theme().is_dark()));
+    assert_eq!(rem_size(cx), px(24.));
+
+    click(window, "settings", cx);
+    assert_eq!(chosen(window, cx), ["lspci"]);
+    assert_eq!(label(window, "time-left", cx).unwrap(), "Time left 14:00");
 }

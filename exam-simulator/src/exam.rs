@@ -402,7 +402,7 @@ impl Exam {
                         button.outline()
                     }
                 })
-                .w(px(210.))
+                .w(rems(13.))
                 .label(text::overview_item(i + 1, answered, flagged))
                 .on_click(cx.listener(move |this, _, _, cx| this.go_to(i, cx)))
         });

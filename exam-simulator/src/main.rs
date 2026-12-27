@@ -1,4 +1,4 @@
-use exam_simulator::{console::Console, text};
+use exam_simulator::{console::Console, settings::Settings, text};
 use gpui_kit::{component::Theme, *};
 
 actions!(exam_simulator, [Quit]);
@@ -8,12 +8,23 @@ fn main() {
         .with_assets(gpui_kit::assets::Assets)
         .run(|cx| {
             gpui_kit::init(cx);
+            let file = std::env::home_dir()
+                .unwrap_or_default()
+                .join("Library/Application Support/Exam Simulator/settings.json");
+            Settings::load(&file).apply(cx);
+            cx.observe_global::<Settings>(move |cx| {
+                if let Err(error) = Settings::get(cx).save(&file) {
+                    eprintln!("cannot save {}: {error}", file.display());
+                }
+            })
+            .detach();
+
             cx.on_action(|_: &Quit, cx| cx.quit());
             cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
             cx.set_menus([Menu::new(text::APP_NAME).items([MenuItem::action(text::QUIT, Quit)])]);
             cx.on_window_closed(|cx, _| cx.quit()).detach();
 
-            let bounds = Bounds::centered(None, size(px(720.), px(520.)), cx);
+            let bounds = Bounds::centered(None, size(px(900.), px(680.)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
@@ -23,7 +34,6 @@ fn main() {
                 ..Default::default()
             };
             gpui_kit::open_window(options, cx, |window, cx| {
-                Theme::sync_system_appearance(Some(window), cx);
                 window
                     .observe_window_appearance(|window, cx| {
                         Theme::sync_system_appearance(Some(window), cx)
