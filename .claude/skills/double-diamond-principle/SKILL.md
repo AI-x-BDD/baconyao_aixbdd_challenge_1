@@ -13,7 +13,7 @@ Discover → Define   │   Develop → Deliver
  （發散）  （收斂）   │    （發散）  （收斂）
 ```
 
-> 驗證狀態：未驗證（尚未在實際專案中使用）。
+> 驗證狀態：已在 Exam Simulator 的 8 個功能中使用；`evals/` 的測試案例尚未執行。
 
 ## 先決定要走多深
 

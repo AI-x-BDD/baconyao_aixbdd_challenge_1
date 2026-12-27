@@ -7,7 +7,7 @@ description: 依 Conventional Commits 1.0.0 拆分變更、選擇 type、撰寫�
 
 目標：讓每個 commit 只表達一個意圖，而且人和工具（changelog、版號計算）都能從 message 讀懂它。
 
-> 驗證狀態：未驗證（尚未在實際專案中使用）。
+> 驗證狀態：已在 Exam Simulator 的 8 個功能中使用；`evals/` 的測試案例尚未執行。
 
 ## 格式
 
