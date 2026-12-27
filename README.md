@@ -1,49 +1,81 @@
-# <repo 名稱>
+# baconyao 的 AI x BDD 道館挑戰：三支 Skills，一個考試模擬器
 
-> 用這份 README 當範例，改成你自己的版本。repo 名稱請當成自己的作品集來命名。各節都可以改寫或刪除，只有文末的官方區塊要保留。
+> 先想清楚要做什麼，再用小步整合，最後留下看得懂的 commit。
 
-## 關於這個 repo
+這個 repo 有兩個部分：三支可以組合使用的開發流程 skills，以及實際用它們開發的專案 [Exam Simulator](exam-simulator/)，一個在本機練習選擇題考試的模擬環境。
 
-我在這個 repo 整理了 <主題> 相關的 skills，用來解決 <開發過程中遇到的問題>。
+## 三支 Skills
 
-<!-- 範例：我在這個 repo 整理了從撰寫規格到 TDD 實作的 skills，做法來自水球軟體學院《AI x BDD》課程，讓 AI 產出的程式碼能逐條對應回規格。 -->
+| 順序 | Skill | 解決的問題 | 主要來源 |
+|---|---|---|---|
+| 1 | [`double-diamond-principle`](.claude/skills/double-diamond-principle/SKILL.md) | 還沒釐清問題就開始寫程式 | [Design Council](https://www.designcouncil.org.uk/resources/the-double-diamond/) |
+| 2 | [`git-conventional-commit`](.claude/skills/git-conventional-commit/SKILL.md) | commit 混雜多個意圖，看不出改了什麼 | [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) |
+| 3 | [`trunk-based-development`](.claude/skills/trunk-based-development/SKILL.md) | 分支活太久，合併時才發現問題 | [trunkbaseddevelopment.com](https://trunkbaseddevelopment.com/) |
+
+每支 skill 都附有 `references/sources.md`，列出資料來源、來源之間的差異，以及哪些規則是自行補充的判斷。
+
+**驗證狀態**：驗證中。三支都已用於 Exam Simulator 的第 1 個功能，其餘功能仍在開發；`evals/` 裡的測試題還沒執行。
+
+### 設計想法
+
+- **證據和假設分開**：AI 無法真的訪談使用者，所以 `double-diamond-principle` 要求標明哪些是已知、哪些是推測，不准編造使用者研究。
+- **規格和慣例分開**：「type 一定要小寫」其實是工具的慣例，不是 Conventional Commits 的規定，`git-conventional-commit` 會把兩者分清楚。
+- **流程深度看風險**：改錯字直接做，新產品才走完整流程。
+- **本機測試就是關卡**：與最新的 `main` 同步，完整測試通過就合併，不讓分支等待。
+
+### 使用方式
+
+把需要的 skill 資料夾複製到自己專案的 `.claude/skills/`（Claude Code）或 `.agents/skills/`（Codex 等）。每次開發一個功能前，依序啟用：
+
+```
+/double-diamond-principle
+/git-conventional-commit
+/trunk-based-development
+請幫我開發 <這次的功能>
+```
+
+## 實戰專案：Exam Simulator
+
+用自己的 JSON 題庫，在本機練習計時的選擇題考試。附有依 LPIC-1 101 考試大綱自行編寫的範例題，也能換成英文檢定等其他考試的題目。使用 Python 標準庫，以 [uv](https://docs.astral.sh/uv/) 管理：
+
+```sh
+cd exam-simulator
+uv run exam-simulator questions/lpic1-101.json
+```
+
+題庫格式請看 [exam-simulator/README.md](exam-simulator/README.md)。
+
+### 開發進度
+
+- [x] 1. 載入並檢查 JSON 題庫
+- [ ] 2. 作答與切換題目
+- [ ] 3. 交卷與計分
+- [ ] 4. 考試時間與自動交卷
+- [ ] 5. 標記與交卷前總覽
+- [ ] 6. 考後檢討
+- [ ] 7. 顯示設定（字體大小、淺色／深色／跟隨系統、介面語言：預設英文，可選繁體中文）
+- [ ] 8. 匯出 PDF
+
+每個功能如何拆分和提交，可以直接看 [commit 紀錄](https://github.com/AI-x-BDD/baconyao_aixbdd_challenge_1/commits/main)。
 
 ## 結構說明
 
 | 路徑 | 內容 |
 |---|---|
 | `.claude/skills/` | Claude Code 格式的 skills |
-| `.agents/skills/` | Codex／.agents 格式的 skills |
+| `.agents/skills/` | Codex／.agents 格式的 skills，內容與上面三支相同 |
+| `exam-simulator/` | 實戰專案 |
 | `VERSION` | template 版本 |
 
-> 以上路徑是《AI x BDD》課程平台抓取與展示 skills 的固定位置，請勿更名、搬移或刪除。
+`.claude/skills/skill-creator/` 是 [Anthropic 官方的 skill](https://github.com/anthropics/skills)，用來製作上面三支 skills，不是本 repo 的作品；授權見該資料夾的 `LICENSE.txt`。
 
 ## 道館作業
 
-<!-- 若本 repo 不是道館作業，可刪除本節。 -->
-
-本 repo 用於繳交 <道館名稱>：
-
-1. 我依《AI x BDD》課程平台道館頁列出的題目與完成條件，完成該館要求的 skills。
-2. 我錄製了一支 3 分鐘內的 demo 影片，呈現 skill 的實際執行過程。
-3. 我在《AI x BDD》課程平台的道館頁貼上本 repo 連結與影片連結，完成繳交。
-
-## Skills 與設計想法
-
-以下說明這個 repo 收錄的 skills，以及我設計時的考量。
-
-<!-- 以下為範例，請替換成你自己的 skill；每個 skill 一則，維持用途／使用時機／設計想法／驗證狀態四項。 -->
-
-### `gherkin-rule-check`
-
-- **用途**：檢查 `.feature` 檔中每個 Scenario 是否只驗證一條規則，列出需要拆分的 Scenario。
-- **使用時機**：寫完規格、交給 AI 產生測試程式碼之前。
-- **設計想法**：一個 Scenario 混入多條規則時，AI 產生的測試容易漏掉其中一條。我先把規則拆開，後續的測試與實作就能逐條對應回規格。
-- **驗證狀態**：已在個人專案中實際使用。
+本 repo 用於繳交《AI x BDD》課程的道館「立刻組合三支很有幫助的 Skills - git/TBD/雙菱形流程」。
 
 ## 交流
 
-這些 skills 歡迎直接取用，或依你的專案調整。如果有使用上的問題或改進建議，歡迎開 issue 與我討論。
+這些 skills 歡迎直接取用，或依你的專案調整。使用上有問題或改進建議，歡迎開 issue 討論。
 
 ---
 
