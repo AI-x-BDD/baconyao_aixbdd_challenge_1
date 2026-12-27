@@ -7,11 +7,26 @@ pub const QUIT: &str = "Quit Exam Simulator";
 pub const QUESTION_BANK: &str = "Question bank";
 pub const IMPORT: &str = "Import JSON…";
 pub const NO_BANK: &str = "No question bank yet. Import a JSON file to begin.";
+pub const START: &str = "Start exam";
+pub const PREVIOUS: &str = "Previous";
+pub const NEXT: &str = "Next";
+pub const BACK_TO_START: &str = "Back to start";
+pub const ANSWERS_NOT_KEPT: &str =
+    "This is the last question. Your answers are not kept when you go back to start.";
+
+pub fn progress(number: usize, total: usize, multiple: bool) -> String {
+    let kind = if multiple {
+        "Choose all that apply"
+    } else {
+        "Choose one"
+    };
+    format!("Question {number} of {total} · {kind}")
+}
 
 pub fn bank_summary(bank: &Bank) -> String {
     format!(
         "{} · {} min · pass {}%",
-        count(bank.question_count, "question"),
+        count(bank.questions.len(), "question"),
         bank.duration_minutes,
         bank.pass_percent
     )

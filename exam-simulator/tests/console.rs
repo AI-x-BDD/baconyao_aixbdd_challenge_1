@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use exam_simulator::console::Console;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext, TestAppContext, WindowHandle, base::Root};
+use gpui_kit::{AppContext, ElementId, TestAppContext, WindowHandle, base::Root};
 
 fn open(cx: &mut TestAppContext) -> WindowHandle<Root> {
     cx.update(gpui_kit::init);
@@ -22,6 +22,39 @@ fn import(window: WindowHandle<Root>, choice: Option<PathBuf>, cx: &mut TestAppC
     assert!(cx.did_prompt_for_paths());
     cx.simulate_path_prompt_response(|_| choice.map(|path| vec![path]));
     cx.run_until_parked();
+}
+
+fn click(window: WindowHandle<Root>, id: impl Into<ElementId>, cx: &mut TestAppContext) {
+    let id = id.into();
+    cx.update_window(window.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+}
+
+fn label(window: WindowHandle<Root>, id: &'static str, cx: &mut TestAppContext) -> Option<String> {
+    cx.update_window(window.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window
+            .try_find(id)
+            .map(|found| found.label().unwrap_or_default().to_string())
+    })
+    .unwrap()
+}
+
+/// Labels of the options chosen on the current question.
+fn chosen(window: WindowHandle<Root>, cx: &mut TestAppContext) -> Vec<String> {
+    cx.update_window(window.into(), |_, window, cx| {
+        window.render_frame(cx);
+        (0..)
+            .map_while(|i| window.try_find(("option", i as usize)))
+            .filter(|option| option.checked() == Some(true))
+            .map(|option| option.label().unwrap().to_string())
+            .collect()
+    })
+    .unwrap()
 }
 
 fn status(window: WindowHandle<Root>, cx: &mut TestAppContext) -> String {
@@ -62,6 +95,7 @@ fn importing_a_broken_bank_shows_where_the_problem_is(cx: &mut TestAppContext) {
     import(window, Some(file.clone()), cx);
     std::fs::remove_file(&file).unwrap();
 
+    assert_eq!(label(window, "start", cx), None);
     let status = status(window, cx);
     assert!(status.starts_with("1 problem in exam-broken-"), "{status}");
     assert!(
@@ -76,4 +110,57 @@ fn cancelling_the_dialog_keeps_the_current_bank(cx: &mut TestAppContext) {
     import(window, Some(sample()), cx);
     import(window, None, cx);
     assert!(status(window, cx).starts_with("LPIC-1 101"));
+}
+
+#[gpui_kit::test]
+fn answers_are_kept_while_moving_between_questions(cx: &mut TestAppContext) {
+    let window = open(cx);
+    assert_eq!(label(window, "start", cx), None);
+    import(window, Some(sample()), cx);
+    click(window, "start", cx);
+    assert_eq!(
+        label(window, "progress", cx).unwrap(),
+        "Question 1 of 10 · Choose one"
+    );
+
+    // A single-choice answer replaces the previous one.
+    click(window, ("option", 0usize), cx);
+    click(window, ("option", 1usize), cx);
+    assert_eq!(chosen(window, cx), ["lspci"]);
+
+    for _ in 0..7 {
+        click(window, "next", cx);
+        assert_eq!(chosen(window, cx), [""; 0]);
+    }
+    assert_eq!(
+        label(window, "progress", cx).unwrap(),
+        "Question 8 of 10 · Choose all that apply"
+    );
+    for option in [0usize, 1, 2, 1] {
+        click(window, ("option", option), cx);
+    }
+    assert_eq!(chosen(window, cx), ["kill", "pkill"]);
+
+    for _ in 0..7 {
+        click(window, "previous", cx);
+    }
+    assert_eq!(chosen(window, cx), ["lspci"]);
+}
+
+#[gpui_kit::test]
+fn the_last_question_leads_back_to_the_start_screen(cx: &mut TestAppContext) {
+    let window = open(cx);
+    import(window, Some(sample()), cx);
+    click(window, "start", cx);
+    click(window, ("option", 0usize), cx);
+    for _ in 0..9 {
+        click(window, "next", cx);
+    }
+    assert_eq!(label(window, "next", cx), None);
+    click(window, "exit", cx);
+    assert!(status(window, cx).starts_with("LPIC-1 101"));
+
+    // A new exam starts without the old answers.
+    click(window, "start", cx);
+    assert_eq!(chosen(window, cx), [""; 0]);
 }

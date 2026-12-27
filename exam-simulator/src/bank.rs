@@ -12,7 +12,14 @@ pub struct Bank {
     pub title: String,
     pub duration_minutes: u64,
     pub pass_percent: f64,
-    pub question_count: usize,
+    pub questions: Vec<Question>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Question {
+    pub text: String,
+    pub options: Vec<String>,
+    pub multiple: bool,
 }
 
 pub fn load(path: &Path) -> Result<Bank, Vec<String>> {
@@ -58,10 +65,25 @@ pub fn parse(bytes: &[u8]) -> Result<Bank, Vec<String>> {
                 title: title.to_string(),
                 duration_minutes,
                 pass_percent,
-                question_count: questions.len(),
+                questions: questions.iter().map(to_question).collect(),
             })
         }
         _ => Err(problems),
+    }
+}
+
+/// Only for questions that passed `check_question`.
+fn to_question(question: &Value) -> Question {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+    Question {
+        text: text(&question["text"]),
+        options: question["options"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(text)
+            .collect(),
+        multiple: question["type"] == "multiple",
     }
 }
 

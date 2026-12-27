@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use exam_simulator::bank::{Bank, load, parse};
+use exam_simulator::bank::{Bank, Question, load, parse};
 use serde_json::{Value, json};
 
 fn valid() -> Value {
@@ -20,7 +20,7 @@ fn problems(bank: &Value) -> Vec<String> {
 #[test]
 fn sample_bank_is_valid() {
     let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("questions/lpic1-101.json");
-    assert_eq!(load(&sample).unwrap().question_count, 10);
+    assert_eq!(load(&sample).unwrap().questions.len(), 10);
 }
 
 #[test]
@@ -29,7 +29,18 @@ fn valid_bank_with_or_without_byte_order_mark() {
         title: "測驗".into(),
         duration_minutes: 10,
         pass_percent: 60.0,
-        question_count: 2,
+        questions: vec![
+            Question {
+                text: "一？".into(),
+                options: vec!["甲".into(), "乙".into()],
+                multiple: false,
+            },
+            Question {
+                text: "二？".into(),
+                options: vec!["甲".into(), "乙".into(), "丙".into()],
+                multiple: true,
+            },
+        ],
     };
     let json = valid().to_string();
     assert_eq!(parse(json.as_bytes()).as_ref(), Ok(&expected));

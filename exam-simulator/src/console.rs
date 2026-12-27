@@ -1,23 +1,26 @@
 //! The start screen, where people prepare an exam before it begins.
 
 use std::path::Path;
+use std::rc::Rc;
 
 use gpui_kit::component::{ActiveTheme as _, button::*, scroll::ScrollableElement as _};
 use gpui_kit::{prelude::*, *};
 
 use crate::bank::{self, Bank};
+use crate::exam::{Exam, Exit};
 use crate::text;
 
 #[derive(Default)]
 pub struct Console {
     import: Import,
+    exam: Option<Entity<Exam>>,
 }
 
 #[derive(Default)]
 enum Import {
     #[default]
     None,
-    Loaded(Bank),
+    Loaded(Rc<Bank>),
     Failed {
         file: String,
         problems: Vec<String>,
@@ -27,7 +30,7 @@ enum Import {
 impl Console {
     pub fn import(&mut self, path: &Path, cx: &mut Context<Self>) {
         self.import = match bank::load(path) {
-            Ok(bank) => Import::Loaded(bank),
+            Ok(bank) => Import::Loaded(Rc::new(bank)),
             Err(problems) => Import::Failed {
                 file: path
                     .file_name()
@@ -37,6 +40,21 @@ impl Console {
                 problems,
             },
         };
+        cx.notify();
+    }
+
+    fn start(&mut self, cx: &mut Context<Self>) {
+        let Import::Loaded(bank) = &self.import else {
+            return;
+        };
+        let bank = bank.clone();
+        let exam = cx.new(|_| Exam::new(bank));
+        cx.subscribe(&exam, |this, _, _: &Exit, cx| {
+            this.exam = None;
+            cx.notify();
+        })
+        .detach();
+        self.exam = Some(exam);
         cx.notify();
     }
 
@@ -61,6 +79,10 @@ impl Console {
 
 impl Render for Console {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(exam) = &self.exam {
+            return exam.clone().into_any_element();
+        }
+
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
         let status = |label: String| {
@@ -116,7 +138,7 @@ impl Render for Console {
                     )
                     .child(
                         Button::new("import")
-                            .primary()
+                            .when(!matches!(self.import, Import::Loaded(_)), |b| b.primary())
                             .label(text::IMPORT)
                             .on_click(cx.listener(|this, _, _, cx| this.choose_file(cx))),
                     ),
@@ -128,5 +150,16 @@ impl Render for Console {
                     .child(result.flex().flex_col().gap_1())
                     .overflow_y_scrollbar(),
             )
+            .when(matches!(self.import, Import::Loaded(_)), |this| {
+                this.child(
+                    div().flex().justify_end().child(
+                        Button::new("start")
+                            .primary()
+                            .label(text::START)
+                            .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
+                    ),
+                )
+            })
+            .into_any_element()
     }
 }
