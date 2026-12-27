@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, button::*, checkbox::Checkbox, radio::*,
@@ -18,18 +19,62 @@ pub struct Exam {
     current: usize,
     /// Chosen option indexes for each question.
     answers: Vec<BTreeSet<usize>>,
-    submitted: bool,
+    started: Instant,
+    limit: Duration,
+    finish: Option<Finish>,
+    _clock: Task<()>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Finish {
+    Submitted,
+    TimeUp,
 }
 
 impl Exam {
-    pub fn new(bank: Rc<Bank>) -> Self {
+    pub fn new(bank: Rc<Bank>, minutes: u64, cx: &mut Context<Self>) -> Self {
         let answers = vec![BTreeSet::new(); bank.questions.len()];
         Self {
             bank,
             current: 0,
             answers,
-            submitted: false,
+            started: cx.background_executor().now(),
+            limit: Duration::from_secs(minutes.saturating_mul(60)),
+            finish: None,
+            _clock: cx.spawn(async move |this, cx| {
+                while let Ok(Some(wait)) = this.update(cx, |this, cx| this.tick(cx)) {
+                    cx.background_executor().timer(wait).await;
+                }
+            }),
         }
+    }
+
+    /// Always measured from the start, so late timers never add up.
+    fn time_left(&self, cx: &App) -> Duration {
+        let now = cx.background_executor().now();
+        self.limit.saturating_sub(now.duration_since(self.started))
+    }
+
+    /// Ends the exam when time is up; otherwise returns how long the shown second lasts.
+    fn tick(&mut self, cx: &mut Context<Self>) -> Option<Duration> {
+        let left = self.time_left(cx);
+        if left.is_zero() {
+            self.finish(Finish::TimeUp, cx);
+        }
+        if self.finish.is_some() {
+            return None;
+        }
+        cx.notify();
+        Some(match left.subsec_nanos() {
+            0 => Duration::from_secs(1),
+            nanos => Duration::from_nanos(nanos.into()),
+        })
+    }
+
+    /// Only the first finish counts: the confirmation can still be open when time runs out.
+    fn finish(&mut self, finish: Finish, cx: &mut Context<Self>) {
+        self.finish.get_or_insert(finish);
+        cx.notify();
     }
 
     fn go_to(&mut self, question: usize, cx: &mut Context<Self>) {
@@ -64,17 +109,14 @@ impl Exam {
         );
         cx.spawn(async move |this, cx| {
             if answer.await == Ok(0) {
-                this.update(cx, |this, cx| {
-                    this.submitted = true;
-                    cx.notify();
-                })
-                .ok();
+                this.update(cx, |this, cx| this.finish(Finish::Submitted, cx))
+                    .ok();
             }
         })
         .detach();
     }
 
-    fn render_score(&self, cx: &App) -> AnyElement {
+    fn render_score(&self, finish: Finish, cx: &App) -> AnyElement {
         let score = Score::new(&self.bank, &self.answers);
         let theme = cx.theme();
         let color = if score.passed {
@@ -85,12 +127,17 @@ impl Exam {
         let result = text::result(score.passed);
         let details = text::score(&score);
         let pass_mark = text::pass_mark(self.bank.pass_percent);
+        let time_up = (finish == Finish::TimeUp).then_some(text::TIME_UP);
+        let mut label = format!("{result}. {details}. {pass_mark}");
+        if let Some(time_up) = time_up {
+            label = format!("{time_up} {label}");
+        }
 
         div()
             .id("result")
             .role(Role::Status)
             .test_support()
-            .aria_label(format!("{result}. {details}. {pass_mark}"))
+            .aria_label(label)
             .size_full()
             .flex()
             .flex_col()
@@ -103,6 +150,7 @@ impl Exam {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(self.bank.title.clone()),
             )
+            .children(time_up)
             .child(
                 div()
                     .text_2xl()
@@ -143,8 +191,8 @@ impl Exam {
 
 impl Render for Exam {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.submitted {
-            return self.render_score(cx);
+        if let Some(finish) = self.finish {
+            return self.render_score(finish, cx);
         }
 
         let question = &self.bank.questions[self.current];
@@ -155,6 +203,7 @@ impl Render for Exam {
         );
         let last = self.current + 1 == self.bank.questions.len();
         let muted = cx.theme().muted_foreground;
+        let left = self.time_left(cx);
 
         div()
             .size_full()
@@ -164,9 +213,21 @@ impl Render for Exam {
             .p_6()
             .child(
                 div()
+                    .flex()
+                    .justify_between()
+                    .gap_4()
                     .text_lg()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(self.bank.title.clone()),
+                    .child(div().min_w_0().child(self.bank.title.clone()))
+                    .child(
+                        div()
+                            .id("time-left")
+                            .role(Role::Timer)
+                            .test_support()
+                            .aria_label(text::time_left(left))
+                            .flex_shrink_0()
+                            .child(text::clock(left)),
+                    ),
             )
             .child(
                 div()

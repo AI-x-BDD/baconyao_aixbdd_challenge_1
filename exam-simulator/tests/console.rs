@@ -1,13 +1,14 @@
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use exam_simulator::console::Console;
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{AppContext, ElementId, TestAppContext, WindowHandle, base::Root};
 
 fn open(cx: &mut TestAppContext) -> WindowHandle<Root> {
     cx.update(gpui_kit::init);
     cx.add_window(|window, cx| {
-        let console = cx.new(|_| Console::default());
+        let console = cx.new(|cx| Console::new(window, cx));
         Root::new(console, window, cx)
     })
 }
@@ -77,7 +78,7 @@ fn importing_a_bank_shows_its_details(cx: &mut TestAppContext) {
     import(window, Some(sample()), cx);
     assert_eq!(
         status(window, cx),
-        "LPIC-1 101 練習題, 10 questions · 15 min · pass 65%"
+        "LPIC-1 101 練習題, 10 questions · pass 65%"
     );
 }
 
@@ -179,4 +180,91 @@ fn submitting_asks_first_and_then_shows_the_score(cx: &mut TestAppContext) {
     );
     // The answers can no longer be changed.
     assert_eq!(label(window, "previous", cx), None);
+}
+
+/// Replaces the exam time by typing into the focused input.
+fn type_minutes(window: WindowHandle<Root>, minutes: &str, cx: &mut TestAppContext) {
+    cx.update_window(window.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let input = window.find_by_label("Exam time (minutes)").bounds();
+        let center = input.center();
+        window.drag(center, center, cx);
+        window.press("cmd-a", cx);
+        window.press("backspace", cx);
+        window.input(minutes, cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+}
+
+fn pass_time(seconds: u64, cx: &mut TestAppContext) {
+    cx.executor().advance_clock(Duration::from_secs(seconds));
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn the_exam_counts_down_from_the_time_in_the_bank(cx: &mut TestAppContext) {
+    let window = open(cx);
+    import(window, Some(sample()), cx);
+    click(window, "start", cx);
+    assert_eq!(label(window, "time-left", cx).unwrap(), "Time left 15:00");
+    pass_time(1, cx);
+    assert_eq!(label(window, "time-left", cx).unwrap(), "Time left 14:59");
+    pass_time(840, cx);
+    assert_eq!(label(window, "time-left", cx).unwrap(), "Time left 0:59");
+}
+
+#[gpui_kit::test]
+fn the_exam_time_can_be_changed_before_starting(cx: &mut TestAppContext) {
+    let window = open(cx);
+    import(window, Some(sample()), cx);
+    for bad in ["0", "", "1.5", "abc"] {
+        type_minutes(window, bad, cx);
+        assert!(label(window, "invalid-minutes", cx).is_some(), "{bad}");
+        click(window, "start", cx);
+        assert_eq!(label(window, "time-left", cx), None, "{bad}");
+    }
+    type_minutes(window, "90", cx);
+    assert_eq!(label(window, "invalid-minutes", cx), None);
+    click(window, "start", cx);
+    assert_eq!(label(window, "time-left", cx).unwrap(), "Time left 1:30:00");
+}
+
+#[gpui_kit::test]
+fn time_up_submits_even_while_the_confirmation_is_open(cx: &mut TestAppContext) {
+    let window = open(cx);
+    import(window, Some(sample()), cx);
+    click(window, "start", cx);
+    click(window, ("option", 1usize), cx);
+    for _ in 0..9 {
+        click(window, "next", cx);
+    }
+    click(window, "submit", cx);
+    pass_time(15 * 60, cx);
+
+    let expected = "Time is up. The exam was submitted automatically. \
+                    Not passed. 10% · 1 of 10 correct. Pass mark: 65%";
+    assert_eq!(label(window, "result", cx).unwrap(), expected);
+    cx.simulate_prompt_answer("Submit");
+    cx.run_until_parked();
+    assert_eq!(label(window, "result", cx).unwrap(), expected);
+}
+
+#[gpui_kit::test]
+fn the_clock_stops_after_submitting(cx: &mut TestAppContext) {
+    let window = open(cx);
+    import(window, Some(sample()), cx);
+    click(window, "start", cx);
+    for _ in 0..9 {
+        click(window, "next", cx);
+    }
+    click(window, "submit", cx);
+    cx.simulate_prompt_answer("Submit");
+    cx.run_until_parked();
+    pass_time(15 * 60, cx);
+    assert!(
+        label(window, "result", cx)
+            .unwrap()
+            .starts_with("Not passed")
+    );
 }

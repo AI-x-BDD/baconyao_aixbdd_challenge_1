@@ -3,34 +3,49 @@
 use std::path::Path;
 use std::rc::Rc;
 
-use gpui_kit::component::{ActiveTheme as _, button::*, scroll::ScrollableElement as _};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _,
+    button::*,
+    input::{InputState, NumberInput},
+    scroll::ScrollableElement as _,
+};
 use gpui_kit::{prelude::*, *};
 
 use crate::bank::{self, Bank};
 use crate::exam::Exam;
 use crate::text;
 
-#[derive(Default)]
 pub struct Console {
     import: Import,
+    minutes: Entity<InputState>,
     exam: Option<Entity<Exam>>,
 }
 
-#[derive(Default)]
 enum Import {
-    #[default]
     None,
     Loaded(Rc<Bank>),
-    Failed {
-        file: String,
-        problems: Vec<String>,
-    },
+    Failed { file: String, problems: Vec<String> },
 }
 
 impl Console {
-    pub fn import(&mut self, path: &Path, cx: &mut Context<Self>) {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let minutes = cx.new(|cx| InputState::new(window, cx).min(1.).step(1.));
+        cx.observe(&minutes, |_, _, cx| cx.notify()).detach();
+        Self {
+            import: Import::None,
+            minutes,
+            exam: None,
+        }
+    }
+
+    pub fn import(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
         self.import = match bank::load(path) {
-            Ok(bank) => Import::Loaded(Rc::new(bank)),
+            Ok(bank) => {
+                let minutes = bank.duration_minutes.to_string();
+                self.minutes
+                    .update(cx, |input, cx| input.set_value(minutes, window, cx));
+                Import::Loaded(Rc::new(bank))
+            }
             Err(problems) => Import::Failed {
                 file: path
                     .file_name()
@@ -44,27 +59,71 @@ impl Console {
     }
 
     fn start(&mut self, cx: &mut Context<Self>) {
-        let Import::Loaded(bank) = &self.import else {
+        let (Import::Loaded(bank), Some(minutes)) = (&self.import, self.chosen_minutes(cx)) else {
             return;
         };
         let bank = bank.clone();
-        self.exam = Some(cx.new(|_| Exam::new(bank)));
+        self.exam = Some(cx.new(|cx| Exam::new(bank, minutes, cx)));
         cx.notify();
     }
 
-    fn choose_file(&mut self, cx: &mut Context<Self>) {
+    fn chosen_minutes(&self, cx: &App) -> Option<u64> {
+        let minutes = self.minutes.read(cx).value().trim().parse().ok()?;
+        (minutes > 0).then_some(minutes)
+    }
+
+    fn render_start(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let valid = self.chosen_minutes(cx).is_some();
+        div()
+            .flex()
+            .items_end()
+            .justify_between()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(text::MINUTES)
+                    .child(
+                        div().flex().w(px(160.)).child(
+                            NumberInput::new(&self.minutes).accessibility_label(text::MINUTES),
+                        ),
+                    )
+                    .when(!valid, |this| {
+                        this.child(
+                            div()
+                                .id("invalid-minutes")
+                                .role(Role::Alert)
+                                .test_support()
+                                .aria_label(text::INVALID_MINUTES)
+                                .text_color(cx.theme().danger)
+                                .child(text::INVALID_MINUTES),
+                        )
+                    }),
+            )
+            .child(
+                Button::new("start")
+                    .primary()
+                    .label(text::START)
+                    .disabled(!valid)
+                    .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
+            )
+    }
+
+    fn choose_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
             multiple: false,
             prompt: None,
         });
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             // Cancelling keeps the current bank.
             if let Ok(Ok(Some(paths))) = chosen.await
                 && let Some(path) = paths.first()
             {
-                this.update(cx, |this, cx| this.import(path, cx)).ok();
+                this.update_in(cx, |this, window, cx| this.import(path, window, cx))
+                    .ok();
             }
         })
         .detach();
@@ -134,7 +193,9 @@ impl Render for Console {
                         Button::new("import")
                             .when(!matches!(self.import, Import::Loaded(_)), |b| b.primary())
                             .label(text::IMPORT)
-                            .on_click(cx.listener(|this, _, _, cx| this.choose_file(cx))),
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.choose_file(window, cx)),
+                            ),
                     ),
             )
             .child(
@@ -145,14 +206,7 @@ impl Render for Console {
                     .overflow_y_scrollbar(),
             )
             .when(matches!(self.import, Import::Loaded(_)), |this| {
-                this.child(
-                    div().flex().justify_end().child(
-                        Button::new("start")
-                            .primary()
-                            .label(text::START)
-                            .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
-                    ),
-                )
+                this.child(self.render_start(cx))
             })
             .into_any_element()
     }

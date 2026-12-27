@@ -29,7 +29,7 @@ fn main() {
                         Theme::sync_system_appearance(Some(window), cx)
                     })
                     .detach();
-                cx.new(|_| Console::default())
+                cx.new(|cx| Console::new(window, cx))
             })
             .detach_and_log_err(cx);
             cx.activate(true);

@@ -1,5 +1,7 @@
 //! Every piece of interface text. Question bank content never belongs here.
 
+use std::time::Duration;
+
 use crate::bank::Bank;
 use crate::score::Score;
 
@@ -9,6 +11,25 @@ pub const QUESTION_BANK: &str = "Question bank";
 pub const IMPORT: &str = "Import JSON…";
 pub const NO_BANK: &str = "No question bank yet. Import a JSON file to begin.";
 pub const START: &str = "Start exam";
+pub const MINUTES: &str = "Exam time (minutes)";
+pub const INVALID_MINUTES: &str = "Enter a whole number of at least 1.";
+pub const TIME_UP: &str = "Time is up. The exam was submitted automatically.";
+
+/// Rounds up, so the clock shows 0:00 only when no time is left.
+pub fn clock(left: Duration) -> String {
+    let seconds = left.as_secs() + u64::from(left.subsec_nanos() > 0);
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes}:{seconds:02}")
+    }
+}
+
+pub fn time_left(left: Duration) -> String {
+    format!("Time left {}", clock(left))
+}
+
 pub const PREVIOUS: &str = "Previous";
 pub const NEXT: &str = "Next";
 pub const SUBMIT: &str = "Submit";
@@ -52,9 +73,8 @@ pub fn progress(number: usize, total: usize, multiple: bool) -> String {
 
 pub fn bank_summary(bank: &Bank) -> String {
     format!(
-        "{} · {} min · pass {}%",
+        "{} · pass {}%",
         count(bank.questions.len(), "question"),
-        bank.duration_minutes,
         bank.pass_percent
     )
 }
