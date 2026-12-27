@@ -1,4 +1,4 @@
-//! The exam: one question at a time, an overview to submit from, then the score.
+//! The exam: one question at a time, an overview to submit from, then the review.
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -11,7 +11,7 @@ use gpui_kit::component::{
 use gpui_kit::{prelude::*, *};
 
 use crate::bank::Bank;
-use crate::score::Score;
+use crate::report::Report;
 use crate::text;
 
 pub struct Exam {
@@ -24,6 +24,7 @@ pub struct Exam {
     started: Instant,
     limit: Duration,
     finish: Option<Finish>,
+    exported: Option<Result<String, String>>,
     _clock: Task<()>,
 }
 
@@ -45,6 +46,7 @@ impl Exam {
             started: cx.background_executor().now(),
             limit: Duration::from_secs(minutes.saturating_mul(60)),
             finish: None,
+            exported: None,
             _clock: cx.spawn(async move |this, cx| {
                 while let Ok(Some(wait)) = this.update(cx, |this, cx| this.tick(cx)) {
                     cx.background_executor().timer(wait).await;
@@ -131,51 +133,142 @@ impl Exam {
         .detach();
     }
 
-    fn render_score(&self, finish: Finish, cx: &App) -> AnyElement {
-        let score = Score::new(&self.bank, &self.answers);
+    fn report(&self, finish: Finish) -> Report {
+        Report::new(&self.bank, &self.answers, finish == Finish::TimeUp)
+    }
+
+    fn export(&mut self, finish: Finish, cx: &mut Context<Self>) {
+        let report = self.report(finish);
+        // A slash or colon would not work in a file name.
+        let name = format!("{}.pdf", self.bank.title.replace(['/', ':'], "-"));
+        let folder = std::env::home_dir().unwrap_or_default();
+        let target = cx.prompt_for_new_path(&folder, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = target.await else {
+                return;
+            };
+            let saved = cx
+                .background_spawn(async move { report.save(&path).map(|()| text::exported(&path)) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.exported = Some(saved.map_err(|e| text::export_failed(&e)));
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn render_review(&self, finish: Finish, cx: &mut Context<Self>) -> Div {
+        let report = self.report(finish);
         let theme = cx.theme();
-        let color = if score.passed {
-            theme.success
-        } else {
-            theme.danger
-        };
-        let result = text::result(score.passed);
-        let details = text::score(&score);
-        let pass_mark = text::pass_mark(self.bank.pass_percent);
-        let time_up = (finish == Finish::TimeUp).then_some(text::TIME_UP);
-        let mut label = format!("{result}. {details}. {pass_mark}");
+        let muted = theme.muted_foreground;
+        let color = |good| if good { theme.success } else { theme.danger };
+        let result = text::result(report.passed);
+        let time_up = report.time_up.then_some(text::TIME_UP);
+        let mut label = format!("{result}. {}. {}", report.score, report.pass_mark);
         if let Some(time_up) = time_up {
             label = format!("{time_up} {label}");
         }
+        let exported = self.exported.as_ref().map(|exported| {
+            let (message, color) = match exported {
+                Ok(message) => (message, muted),
+                Err(message) => (message, theme.danger),
+            };
+            div()
+                .id("exported")
+                .role(Role::Status)
+                .test_support()
+                .aria_label(message.clone())
+                .text_color(color)
+                .child(message.clone())
+        });
+        let questions = report
+            .questions
+            .into_iter()
+            .enumerate()
+            .map(|(i, question)| {
+                div()
+                    .id(("review", i))
+                    .test_support()
+                    .aria_label(question.heading.clone())
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .py_4()
+                    .border_t_1()
+                    .border_color(theme.border)
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(color(question.correct))
+                            .child(question.heading),
+                    )
+                    .child(question.text)
+                    .children(question.options.into_iter().map(|(option, note)| {
+                        div().pl_4().child(option).when(!note.is_empty(), |this| {
+                            this.child(div().text_sm().text_color(muted).child(note))
+                        })
+                    }))
+                    .children(question.explanation.map(|explanation| {
+                        div()
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(text::EXPLANATION),
+                            )
+                            .child(explanation)
+                    }))
+            });
 
-        div()
-            .id("result")
-            .role(Role::Status)
-            .test_support()
-            .aria_label(label)
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_6()
+        screen()
             .child(
                 div()
-                    .pb_2()
-                    .text_lg()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(self.bank.title.clone()),
+                    .flex()
+                    .justify_between()
+                    .gap_4()
+                    .child(
+                        div()
+                            .id("result")
+                            .role(Role::Status)
+                            .test_support()
+                            .aria_label(label)
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_lg()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(report.title),
+                            )
+                            .children(time_up)
+                            .child(
+                                div()
+                                    .text_2xl()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(color(report.passed))
+                                    .child(result),
+                            )
+                            .child(report.score)
+                            .child(div().text_color(muted).child(report.pass_mark)),
+                    )
+                    .child(
+                        Button::new("export")
+                            .primary()
+                            .label(text::EXPORT)
+                            .on_click(cx.listener(move |this, _, _, cx| this.export(finish, cx))),
+                    ),
             )
-            .children(time_up)
+            .children(exported)
             .child(
                 div()
-                    .text_2xl()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(color)
-                    .child(result),
+                    .flex_1()
+                    .min_h_0()
+                    .children(questions)
+                    .overflow_y_scrollbar(),
             )
-            .child(details)
-            .child(div().text_color(theme.muted_foreground).child(pass_mark))
-            .into_any_element()
     }
 
     fn options(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -366,7 +459,7 @@ fn flip(set: &mut BTreeSet<usize>, item: usize) {
 impl Render for Exam {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(finish) = self.finish {
-            self.render_score(finish, cx)
+            self.render_review(finish, cx).into_any_element()
         } else if self.overview {
             self.render_overview(cx).into_any_element()
         } else {

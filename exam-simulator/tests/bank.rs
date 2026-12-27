@@ -35,12 +35,14 @@ fn valid_bank_with_or_without_byte_order_mark() {
                 options: vec!["甲".into(), "乙".into()],
                 multiple: false,
                 answer: [0].into(),
+                explanation: None,
             },
             Question {
                 text: "二？".into(),
                 options: vec!["甲".into(), "乙".into(), "丙".into()],
                 multiple: true,
                 answer: [0, 2].into(),
+                explanation: None,
             },
         ],
     };

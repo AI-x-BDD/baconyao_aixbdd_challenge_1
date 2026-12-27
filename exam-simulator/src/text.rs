@@ -1,5 +1,6 @@
 //! Every piece of interface text. Question bank content never belongs here.
 
+use std::path::Path;
 use std::time::Duration;
 
 use crate::bank::Bank;
@@ -70,6 +71,35 @@ pub fn score(score: &Score) -> String {
         rest => format!("{}.{rest}", tenths / 10),
     };
     format!("{percent}% · {} of {} correct", score.correct, score.total)
+}
+
+pub const EXPLANATION: &str = "Explanation";
+pub const EXPORT: &str = "Export PDF…";
+
+pub fn reviewed(number: usize, correct: bool, unanswered: bool) -> String {
+    let outcome = match (correct, unanswered) {
+        (true, _) => "Correct",
+        (false, true) => "Unanswered",
+        (false, false) => "Incorrect",
+    };
+    format!("Question {number} · {outcome}")
+}
+
+pub fn option_note(chosen: bool, correct: bool) -> &'static str {
+    match (chosen, correct) {
+        (true, true) => "Your answer, correct",
+        (true, false) => "Your answer, incorrect",
+        (false, true) => "Correct answer",
+        (false, false) => "",
+    }
+}
+
+pub fn exported(path: &Path) -> String {
+    format!("Saved to {}", path.display())
+}
+
+pub fn export_failed(error: &str) -> String {
+    format!("The PDF was not saved: {error}")
 }
 
 pub fn pass_mark(percent: f64) -> String {

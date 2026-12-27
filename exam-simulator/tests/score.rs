@@ -11,6 +11,7 @@ fn bank(questions: usize, pass_percent: f64) -> Bank {
         options: vec!["A".into(), "B".into(), "C".into()],
         multiple: true,
         answer: [0, 2].into(),
+        explanation: None,
     };
     Bank {
         title: "Test".into(),

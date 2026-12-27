@@ -332,3 +332,39 @@ fn the_overview_leads_to_unanswered_and_flagged_questions(cx: &mut TestAppContex
         "8 unanswered · 1 flagged"
     );
 }
+
+#[gpui_kit::test]
+fn the_review_can_be_exported_as_a_pdf(cx: &mut TestAppContext) {
+    let window = open(cx);
+    import(window, Some(sample()), cx);
+    click(window, "start", cx);
+    click(window, ("option", 1usize), cx);
+    click(window, "overview", cx);
+    click(window, "submit", cx);
+    cx.simulate_prompt_answer("Submit");
+    cx.run_until_parked();
+    assert_eq!(
+        label(window, ("review", 0usize), cx).unwrap(),
+        "Question 1 · Correct"
+    );
+    assert_eq!(
+        label(window, ("review", 9usize), cx).unwrap(),
+        "Question 10 · Unanswered"
+    );
+
+    // Cancelling the save dialog says nothing.
+    click(window, "export", cx);
+    cx.simulate_new_path_selection(|_| None);
+    cx.run_until_parked();
+    assert_eq!(label(window, "exported", cx), None);
+
+    let file = std::env::temp_dir().join(format!("exam-report-{}.pdf", std::process::id()));
+    click(window, "export", cx);
+    cx.simulate_new_path_selection(|_| Some(file.clone()));
+    cx.run_until_parked();
+    let message = label(window, "exported", cx).unwrap();
+    let pdf = std::fs::read(&file).expect(&message);
+    std::fs::remove_file(&file).unwrap();
+    assert!(message.starts_with("Saved to "), "{message}");
+    assert!(pdf.starts_with(b"%PDF"));
+}

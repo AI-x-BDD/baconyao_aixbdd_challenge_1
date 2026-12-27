@@ -22,6 +22,7 @@ pub struct Question {
     pub multiple: bool,
     /// Indexes into `options`; the file counts from 1.
     pub answer: BTreeSet<usize>,
+    pub explanation: Option<String>,
 }
 
 pub fn load(path: &Path) -> Result<Bank, Vec<String>> {
@@ -93,6 +94,7 @@ fn to_question(question: &Value) -> Question {
             .filter_map(Value::as_u64)
             .map(|n| n as usize - 1)
             .collect(),
+        explanation: filled_text(&question["explanation"]).map(Into::into),
     }
 }
 
