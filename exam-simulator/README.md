@@ -2,8 +2,6 @@
 
 在本機練習選擇題考試的 macOS App。題目、考試時間與及格標準都來自你自己的 JSON 題庫，所以不限於特定考試。以 Rust 和 [gpui-kit](https://github.com/longbridge/gpui-kit) 開發。
 
-> 開發中：目前可以匯入題庫、調整考試時間、逐題作答、標記題目、交卷、檢討並匯出 PDF，以及調整字體、外觀和語言。還不能隨機排序題目。
-
 ## 使用
 
 第一次要先打包 App，需要 macOS 15 以上、Xcode Command Line Tools 和 [Rust](https://rustup.rs/) 1.100 以上：
@@ -15,6 +13,8 @@
 完成後，雙擊 `dist/Exam Simulator.app` 就能開啟，之後不必再用終端機。也可以把它拖到「應用程式」資料夾。
 
 按 **Import JSON…** 選擇題庫。可以先用 `questions/lpic1-101.json` 試試看。題庫沒有問題時，可以調整考試時間（預設為題庫的 `durationMinutes`），再按 **Start exam** 開始倒數和作答；前後切換題目時會保留答案。
+
+開始前打開 **Shuffle questions and options**，每次考試都會重新打亂題目和選項的順序，檢討和 PDF 也會依照這次的順序。預設關閉。
 
 不確定的題目可以勾選 **Flag for review**。隨時按 **Overview** 查看哪些題目未作答或已標記，點題號就能跳回該題。
 
@@ -64,7 +64,7 @@ App 沒有以 Apple 開發者帳號簽署，把它直接傳到別台 Mac 時可�
 | `options` | 是 | 至少兩個選項 |
 | `answer` | 是 | 正確選項的編號，**第一個選項是 1**；單選也要用陣列，例如 `[2]` |
 | `topic` | 否 | 所屬主題 |
-| `explanation` | 否 | 解析 |
+| `explanation` | 否 | 解析；請寫出選項內容，不要寫「第 2 個選項」，因為順序可能會打亂 |
 
 格式有錯時，主控台會一次列出所有問題的位置，例如：
 
