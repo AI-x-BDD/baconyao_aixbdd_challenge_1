@@ -15,7 +15,7 @@ pub struct Bank {
     pub questions: Vec<Question>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Question {
     pub text: String,
     pub options: Vec<String>,
@@ -23,6 +23,34 @@ pub struct Question {
     /// Indexes into `options`; the file counts from 1.
     pub answer: BTreeSet<usize>,
     pub explanation: Option<String>,
+}
+
+impl Bank {
+    /// The same bank with its questions, and the options of each, in random order.
+    pub fn shuffled(&self, rng: &mut fastrand::Rng) -> Self {
+        let mut questions: Vec<_> = self.questions.iter().map(|q| q.shuffled(rng)).collect();
+        rng.shuffle(&mut questions);
+        Self {
+            title: self.title.clone(),
+            questions,
+            ..*self
+        }
+    }
+}
+
+impl Question {
+    fn shuffled(&self, rng: &mut fastrand::Rng) -> Self {
+        let mut order: Vec<usize> = (0..self.options.len()).collect();
+        rng.shuffle(&mut order);
+        Self {
+            options: order.iter().map(|&old| self.options[old].clone()).collect(),
+            // The answer follows its options to their new places.
+            answer: (0..order.len())
+                .filter(|&new| self.answer.contains(&order[new]))
+                .collect(),
+            ..self.clone()
+        }
+    }
 }
 
 pub fn load(path: &Path) -> Result<Bank, Vec<Text>> {

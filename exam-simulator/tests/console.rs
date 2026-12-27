@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use exam_simulator::bank::load;
 use exam_simulator::console::Console;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
@@ -437,4 +438,44 @@ fn the_language_switches_the_interface_but_not_the_questions(cx: &mut TestAppCon
     cx.simulate_prompt_answer("交卷");
     cx.run_until_parked();
     assert!(label(window, "result", cx).unwrap().starts_with("不及格"));
+}
+
+#[gpui_kit::test]
+fn a_shuffled_exam_still_scores_the_right_options(cx: &mut TestAppContext) {
+    let bank = load(&sample()).unwrap();
+    let window = open(cx);
+    import(window, Some(sample()), cx);
+    click(window, "random-order", cx);
+    click(window, "start", cx);
+
+    let mut moved = false;
+    for number in 0..bank.questions.len() {
+        let mut shown = Vec::new();
+        while let Some(option) = label(window, ("option", shown.len()), cx) {
+            shown.push(option);
+        }
+        let question = bank
+            .questions
+            .iter()
+            .find(|q| q.options.len() == shown.len() && q.options.iter().all(|o| shown.contains(o)))
+            .unwrap();
+        moved |= question.options != shown || question != &bank.questions[number];
+        for &i in &question.answer {
+            let place = shown.iter().position(|o| o == &question.options[i]);
+            click(window, ("option", place.unwrap()), cx);
+        }
+        if number + 1 < bank.questions.len() {
+            click(window, "next", cx);
+        }
+    }
+    assert!(moved);
+
+    click(window, "overview", cx);
+    click(window, "submit", cx);
+    cx.simulate_prompt_answer("Submit");
+    cx.run_until_parked();
+    assert_eq!(
+        label(window, "result", cx).unwrap(),
+        "Passed. 100% · 10 of 10 correct. Pass mark: 65%"
+    );
 }

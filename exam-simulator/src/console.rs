@@ -8,6 +8,7 @@ use gpui_kit::component::{
     button::*,
     input::{InputState, NumberInput},
     scroll::ScrollableElement as _,
+    switch::Switch,
 };
 use gpui_kit::{prelude::*, *};
 
@@ -21,6 +22,7 @@ pub struct Console {
     minutes: Entity<InputState>,
     exam: Option<Entity<Exam>>,
     settings_open: bool,
+    random_order: bool,
 }
 
 enum Import {
@@ -38,6 +40,7 @@ impl Console {
             minutes,
             exam: None,
             settings_open: false,
+            random_order: false,
         }
     }
 
@@ -65,7 +68,11 @@ impl Console {
         let (Import::Loaded(bank), Some(minutes)) = (&self.import, self.chosen_minutes(cx)) else {
             return;
         };
-        let bank = bank.clone();
+        let bank = if self.random_order {
+            Rc::new(bank.shuffled(&mut fastrand::Rng::new()))
+        } else {
+            bank.clone()
+        };
         self.exam = Some(cx.new(|cx| Exam::new(bank, minutes, cx)));
         cx.notify();
     }
@@ -87,6 +94,15 @@ impl Console {
                     .flex()
                     .flex_col()
                     .gap_1()
+                    .child(
+                        Switch::new("random-order")
+                            .label(text::RANDOM_ORDER.get(language))
+                            .checked(self.random_order)
+                            .on_click(cx.listener(|this, &on, _, cx| {
+                                this.random_order = on;
+                                cx.notify();
+                            })),
+                    )
                     .child(text::MINUTES.get(language))
                     .child(
                         div().flex().w(rems(10.)).child(

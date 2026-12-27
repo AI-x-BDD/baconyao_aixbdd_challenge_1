@@ -1957,6 +1957,7 @@ dependencies = [
 name = "exam-simulator"
 version = "0.1.0"
 dependencies = [
+ "fastrand",
  "gpui-kit",
  "serde",
  "serde_json",

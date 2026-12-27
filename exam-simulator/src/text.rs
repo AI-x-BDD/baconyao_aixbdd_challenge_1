@@ -79,6 +79,7 @@ pub const NO_BANK: Text = fixed(
     "還沒有題庫。請先匯入 JSON 檔案。",
 );
 pub const START: Text = fixed("Start exam", "開始考試");
+pub const RANDOM_ORDER: Text = fixed("Shuffle questions and options", "隨機排列題目和選項");
 pub const MINUTES: Text = fixed("Exam time (minutes)", "考試時間（分鐘）");
 pub const INVALID_MINUTES: Text = fixed(
     "Enter a whole number of at least 1.",

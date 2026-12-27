@@ -149,3 +149,41 @@ fn reports_every_problem_at_once() {
     bank["questions"][1]["answer"] = json!([9]);
     assert_eq!(problems(&bank).len(), 3);
 }
+
+#[test]
+fn shuffling_keeps_every_question_and_its_correct_options() {
+    let bank = load(Path::new("questions/lpic1-101.json")).unwrap();
+    // Everything that must survive, whatever the order.
+    let content = |bank: &Bank| {
+        let mut questions: Vec<_> = bank
+            .questions
+            .iter()
+            .map(|q| {
+                let mut options: Vec<_> = q
+                    .options
+                    .iter()
+                    .enumerate()
+                    .map(|(i, option)| (option.clone(), q.answer.contains(&i)))
+                    .collect();
+                options.sort();
+                (q.text.clone(), options, q.multiple, q.explanation.clone())
+            })
+            .collect();
+        questions.sort();
+        questions
+    };
+    let (mut question_moved, mut options_moved) = (false, false);
+    for seed in 0..100 {
+        let shuffled = bank.shuffled(&mut fastrand::Rng::with_seed(seed));
+        assert_eq!(content(&shuffled), content(&bank));
+        assert_eq!(shuffled.title, bank.title);
+        assert_eq!(shuffled.duration_minutes, bank.duration_minutes);
+        assert_eq!(shuffled.pass_percent, bank.pass_percent);
+        question_moved |= shuffled.questions[0].text != bank.questions[0].text;
+        options_moved |= shuffled.questions.iter().any(|q| {
+            let original = bank.questions.iter().find(|o| o.text == q.text).unwrap();
+            q.options != original.options
+        });
+    }
+    assert!(question_moved && options_moved);
+}
