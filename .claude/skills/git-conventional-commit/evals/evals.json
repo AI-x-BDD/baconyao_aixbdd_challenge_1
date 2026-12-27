@@ -1,0 +1,23 @@
+{
+  "skill_name": "git-conventional-commit",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我剛剛改了一輪，幫我 commit",
+      "expected_output": "工作區混有新功能（含測試）、無關的 bug 修正與 README 錯字；應拆成三個 commits，type 分別為 feat、fix、docs，功能與其測試在同一個 commit。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我把 CLI 的 --output 參數改名成 --format，舊的拿掉了，幫我整理一下 code 然後 commit",
+      "expected_output": "辨識出移除 CLI 參數是破壞性變更，以 ! 或 BREAKING CHANGE footer 標示，並說明如何遷移；不可只寫成 refactor 或 chore。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "這個 commit message 可以嗎？只要給我建議，先不要 commit：『Update: fixed login bug and added remember me.』",
+      "expected_output": "指出混合 fix 與 feat，建議拆成兩則合規 message，區分規格要求與風格慣例，且沒有執行 git commit。",
+      "files": []
+    }
+  ]
+}
