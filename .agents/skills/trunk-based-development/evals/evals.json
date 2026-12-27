@@ -1,0 +1,23 @@
+{
+  "skill_name": "trunk-based-development",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "幫我開發每月統計功能：先算總額，再依分類，最後加圖表。圖表這週做不完，但 main 每天都會發布。",
+      "expected_output": "拆成多個可獨立上線的切片；未完成的圖表以預設關閉的 feature flag 隱藏，測試開與關兩種狀態，並寫明 flag 的移除條件；不建立長期分支。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我想把儲存層從 JSON 檔換成 SQLite，全專案都在用，大概要一個禮拜。幫我開一個 sqlite-migration branch 慢慢做。",
+      "expected_output": "說明一週的長期分支有何風險，改提 branch by abstraction 的步驟，每一步都維持 trunk 可發布，並在偏離使用者原要求前先說明。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "v1.2 的 release branch 上發現日期算錯的 bug，直接在那邊修一修再 merge 回 main 就好吧？",
+      "expected_output": "建議先在 main 重現、修正並加測試，再 cherry-pick 到 release branch，說明反向做的風險與無法在 trunk 重現時的例外。",
+      "files": []
+    }
+  ]
+}
