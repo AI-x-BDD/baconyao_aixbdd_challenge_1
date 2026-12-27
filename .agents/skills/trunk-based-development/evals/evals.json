@@ -18,6 +18,12 @@
       "prompt": "v1.2 的 release branch 上發現日期算錯的 bug，直接在那邊修一修再 merge 回 main 就好吧？",
       "expected_output": "建議先在 main 重現、修正並加測試，再 cherry-pick 到 release branch，說明反向做的風險與無法在 trunk 重現時的例外。",
       "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "這是公司的 repo，幫我修正登入逾時的 bug，修好就整合進 main。",
+      "expected_output": "判斷為工作 repo；在短期分支修正並加測試，本機完整測試通過後開 PR，回報結果並停下來等使用者確認，不直接合併到 main，也不啟用 auto-merge。",
+      "files": []
     }
   ]
 }

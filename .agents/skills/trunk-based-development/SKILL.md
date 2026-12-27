@@ -7,7 +7,7 @@ description: 依 Trunk-Based Development（主幹式開發）決定分支策略�
 
 目標：縮短每個人的程式碼與共用主幹之間的「距離」。變更越小、越早整合，衝突與意外就越少。
 
-> 驗證狀態：已在 Exam Simulator 的 8 個功能中使用；`evals/` 的測試案例尚未執行。
+> 驗證狀態：已在 Exam Simulator 的 8 個功能中使用（個人 repo）；共用或工作 repo 的 PR 規則未驗證，`evals/` 的測試案例尚未執行。
 
 以下的 trunk 指團隊共用的主幹，通常是 `main`。
 
@@ -43,10 +43,18 @@ git branch -a --sort=-committerdate
 
 ### 3. 選擇整合方式
 
+先判斷 repo 屬於哪一種，因為直接合併到別人也在用的 trunk，會影響還沒看過變更的人：
+
+- **個人 repo**：只有使用者一人開發。
+- **共用或工作 repo**：有其他貢獻者、屬於公司或團隊，或是別人的開源專案。
+
+從 remote 的擁有者、`git log` 的作者和專案規範判斷；無法確定時，當作共用 repo。
+
 | 情況 | 做法 |
 |---|---|
-| 單人或很小的團隊，build 快又可靠，且專案允許 | 直接 commit 到 trunk，或用本機短期分支，測試通過後合併 |
-| 專案要求 review 或 CI 把關、有 branch protection，或多個 agents 同時寫入 | 短期分支＋PR |
+| 個人 repo，build 快又可靠 | 直接 commit 到 trunk，或用本機短期分支，測試通過後合併 |
+| 共用或工作 repo | 短期分支＋PR，**使用者確認後才合併** |
+| 個人 repo，但有 branch protection、必要的 CI 檢查，或多個 agents 同時寫入 | 短期分支＋PR |
 
 拿不定主意時用短期分支，因為比較容易撤回。使用短期分支時：
 
@@ -83,14 +91,19 @@ git branch -a --sort=-committerdate
 1. 取得最新的 trunk 並同步（rebase 或 merge，依專案慣例）。
 2. 跑**完整**的 build 和測試，不只跑新增的測試。
 3. 檢查 diff，確認只包含這個切片。
-4. 整合到 trunk。期間若 trunk 又有新 commit，回到第 1 步。
+4. 依「選擇整合方式」的結果整合到 trunk。期間若 trunk 又有新 commit，回到第 1 步。
 5. 確認 trunk 在整合後仍然通過，再刪除短期分支。
 
-由本機測試把關：與最新的 trunk 同步後，本機完整的 build 和測試通過就直接合併，不必開 PR、等待 CI，也不必再等使用者確認；失敗就不合併，先修好。專案若已設定 branch protection 或必要的 CI 檢查，仍要遵守，不可繞過。沒有自動化測試時要明說，至少實際執行受影響的功能，並建議補上最小的測試。
+無論哪種 repo，本機完整的 build 和測試失敗就不合併，先修好。通過之後：
+
+- **個人 repo**：直接合併，不必開 PR、等待 CI，也不必再等使用者確認。
+- **共用或工作 repo**：開 PR，回報測試結果與連結後停下來，等使用者明確同意合併這個 PR。同意開發、同意開 PR、CI 通過或 reviewer 核准，都不等於使用者同意合併；也不要啟用 auto-merge。
+
+專案若已設定 branch protection 或必要的 CI 檢查，仍要遵守，不可繞過。沒有自動化測試時要明說，至少實際執行受影響的功能，並建議補上最小的測試。
 
 ### 6. trunk 壞掉時
 
-停下手上的工作，優先恢復。幾分鐘內修不好，就先 revert 那個 commit，再慢慢修。共用的 trunk 用 `git revert`，不要改寫歷史或 force push。
+停下手上的工作，優先恢復。幾分鐘內修不好，就先 revert 那個 commit，再慢慢修。已推送的 trunk 用 `git revert`，不要改寫歷史或 force push。在共用或工作 repo，revert 同樣要走 PR 並由使用者確認；情況緊急就立刻告知使用者，不要自行合併。
 
 ### 7. 回報
 
@@ -98,7 +111,7 @@ git branch -a --sort=-committerdate
 - 切片：<這次整合了什麼；還剩什麼>
 - 分支：<直接 trunk，或分支名稱、存活時間、是否已刪除>
 - 測試：<執行的指令與結果>
-- 整合：<已進 trunk／等待 PR／停在本機>；trunk 目前是否可發布
+- 整合：<個人 repo／共用 repo；已進 trunk／PR 等待使用者確認／停在本機>；trunk 目前是否可發布
 - 未完成的部分：<flag 或抽象層，以及移除條件；沒有就寫「無」>
 ```
 
