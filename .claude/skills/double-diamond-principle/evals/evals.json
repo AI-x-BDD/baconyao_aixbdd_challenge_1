@@ -1,0 +1,23 @@
+{
+  "skill_name": "double-diamond-principle",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "請幫我開發記帳 CLI 的匯出按鈕功能",
+      "expected_output": "指出 CLI 沒有按鈕，並追問或以標明的假設說明匯出要解決什麼問題；寫出含「這次不做」與成功判斷的 brief，提出二到三種真正不同的做法，選定後先小範圍測試；不編造使用者研究。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "README 裡 instal 拼錯了，幫我改成 install",
+      "expected_output": "判斷為明確的小修改，直接修正，不展開四階段流程。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "我們照計畫做了每月統計圖表，但試用的人說他們只想知道這個月還能花多少。接下來呢？",
+      "expected_output": "辨識出新資訊推翻了原本的問題定義，回到 Discover 或 Define 更新 brief（例如改為剩餘預算），再重新提出做法，而不是繼續改善圖表。",
+      "files": []
+    }
+  ]
+}
