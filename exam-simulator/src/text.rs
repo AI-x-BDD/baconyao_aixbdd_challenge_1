@@ -32,6 +32,20 @@ pub fn time_left(left: Duration) -> String {
 
 pub const PREVIOUS: &str = "Previous";
 pub const NEXT: &str = "Next";
+pub const FLAG: &str = "Flag for review";
+pub const OVERVIEW: &str = "Overview";
+pub const BACK: &str = "Back to question";
+
+pub fn overview_summary(unanswered: usize, flagged: usize) -> String {
+    format!("{unanswered} unanswered · {flagged} flagged")
+}
+
+pub fn overview_item(number: usize, answered: bool, flagged: bool) -> String {
+    let answered = if answered { "Answered" } else { "Unanswered" };
+    let flagged = if flagged { " · Flagged" } else { "" };
+    format!("{number} · {answered}{flagged}")
+}
+
 pub const SUBMIT: &str = "Submit";
 pub const CANCEL: &str = "Cancel";
 pub const CONFIRM_SUBMIT: &str = "Submit the exam?";

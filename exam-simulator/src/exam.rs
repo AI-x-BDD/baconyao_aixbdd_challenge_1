@@ -1,4 +1,4 @@
-//! The exam screen: one question at a time, then the score.
+//! The exam: one question at a time, an overview to submit from, then the score.
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -19,6 +19,8 @@ pub struct Exam {
     current: usize,
     /// Chosen option indexes for each question.
     answers: Vec<BTreeSet<usize>>,
+    flagged: BTreeSet<usize>,
+    overview: bool,
     started: Instant,
     limit: Duration,
     finish: Option<Finish>,
@@ -38,6 +40,8 @@ impl Exam {
             bank,
             current: 0,
             answers,
+            flagged: BTreeSet::new(),
+            overview: false,
             started: cx.background_executor().now(),
             limit: Duration::from_secs(minutes.saturating_mul(60)),
             finish: None,
@@ -79,6 +83,7 @@ impl Exam {
 
     fn go_to(&mut self, question: usize, cx: &mut Context<Self>) {
         self.current = question;
+        self.overview = false;
         cx.notify();
     }
 
@@ -88,19 +93,29 @@ impl Exam {
     }
 
     fn toggle(&mut self, option: usize, cx: &mut Context<Self>) {
-        let chosen = &mut self.answers[self.current];
-        if !chosen.remove(&option) {
-            chosen.insert(option);
-        }
+        flip(&mut self.answers[self.current], option);
         cx.notify();
     }
 
+    fn toggle_flag(&mut self, cx: &mut Context<Self>) {
+        flip(&mut self.flagged, self.current);
+        cx.notify();
+    }
+
+    fn show_overview(&mut self, cx: &mut Context<Self>) {
+        self.overview = true;
+        cx.notify();
+    }
+
+    fn unanswered(&self) -> usize {
+        self.answers.iter().filter(|a| a.is_empty()).count()
+    }
+
     fn confirm_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let unanswered = self.answers.iter().filter(|a| a.is_empty()).count();
         let answer = window.prompt(
             PromptLevel::Info,
             text::CONFIRM_SUBMIT,
-            Some(&text::confirm_detail(unanswered)),
+            Some(&text::confirm_detail(self.unanswered())),
             &[
                 PromptButton::ok(text::SUBMIT),
                 PromptButton::cancel(text::CANCEL),
@@ -187,14 +202,28 @@ impl Exam {
                 .into_any_element()
         }
     }
-}
 
-impl Render for Exam {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Some(finish) = self.finish {
-            return self.render_score(finish, cx);
-        }
+    fn render_header(&self, cx: &App) -> impl IntoElement {
+        let left = self.time_left(cx);
+        div()
+            .flex()
+            .justify_between()
+            .gap_4()
+            .text_lg()
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(div().min_w_0().child(self.bank.title.clone()))
+            .child(
+                div()
+                    .id("time-left")
+                    .role(Role::Timer)
+                    .test_support()
+                    .aria_label(text::time_left(left))
+                    .flex_shrink_0()
+                    .child(text::clock(left)),
+            )
+    }
 
+    fn render_question(&self, cx: &mut Context<Self>) -> Div {
         let question = &self.bank.questions[self.current];
         let progress = text::progress(
             self.current + 1,
@@ -202,41 +231,31 @@ impl Render for Exam {
             question.multiple,
         );
         let last = self.current + 1 == self.bank.questions.len();
-        let muted = cx.theme().muted_foreground;
-        let left = self.time_left(cx);
+        let overview = Button::new("overview")
+            .label(text::OVERVIEW)
+            .on_click(cx.listener(|this, _, _, cx| this.show_overview(cx)));
 
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .p_6()
+        screen()
+            .child(self.render_header(cx))
             .child(
                 div()
                     .flex()
                     .justify_between()
-                    .gap_4()
-                    .text_lg()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(div().min_w_0().child(self.bank.title.clone()))
                     .child(
                         div()
-                            .id("time-left")
-                            .role(Role::Timer)
+                            .id("progress")
+                            .role(Role::Status)
                             .test_support()
-                            .aria_label(text::time_left(left))
-                            .flex_shrink_0()
-                            .child(text::clock(left)),
+                            .aria_label(progress.clone())
+                            .text_color(cx.theme().muted_foreground)
+                            .child(progress),
+                    )
+                    .child(
+                        Checkbox::new("flag")
+                            .label(text::FLAG)
+                            .checked(self.flagged.contains(&self.current))
+                            .on_change(cx.listener(|this, _, _, cx| this.toggle_flag(cx))),
                     ),
-            )
-            .child(
-                div()
-                    .id("progress")
-                    .role(Role::Status)
-                    .test_support()
-                    .aria_label(progress.clone())
-                    .text_color(muted)
-                    .child(progress),
             )
             .child(
                 div()
@@ -262,18 +281,96 @@ impl Render for Exam {
                             ),
                     )
                     .child(if last {
+                        overview.primary().into_any_element()
+                    } else {
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(overview)
+                            .child(Button::new("next").primary().label(text::NEXT).on_click(
+                                cx.listener(|this, _, _, cx| this.go_to(this.current + 1, cx)),
+                            ))
+                            .into_any_element()
+                    }),
+            )
+    }
+
+    fn render_overview(&self, cx: &mut Context<Self>) -> Div {
+        let summary = text::overview_summary(self.unanswered(), self.flagged.len());
+        let questions = self.answers.iter().enumerate().map(|(i, chosen)| {
+            let (answered, flagged) = (!chosen.is_empty(), self.flagged.contains(&i));
+            // Only questions that may need another look get an outline.
+            let done = answered && !flagged;
+            Button::new(("go-to", i))
+                .map(|button| {
+                    if done {
+                        button.ghost()
+                    } else {
+                        button.outline()
+                    }
+                })
+                .w(px(210.))
+                .label(text::overview_item(i + 1, answered, flagged))
+                .on_click(cx.listener(move |this, _, _, cx| this.go_to(i, cx)))
+        });
+
+        screen()
+            .child(self.render_header(cx))
+            .child(
+                div()
+                    .id("overview-summary")
+                    .role(Role::Status)
+                    .test_support()
+                    .aria_label(summary.clone())
+                    .text_color(cx.theme().muted_foreground)
+                    .child(summary),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(div().flex().flex_wrap().gap_2().children(questions))
+                    .overflow_y_scrollbar(),
+            )
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .child(
+                        Button::new("back")
+                            .label(text::BACK)
+                            .on_click(cx.listener(|this, _, _, cx| this.go_to(this.current, cx))),
+                    )
+                    .child(
                         Button::new("submit")
                             .primary()
                             .label(text::SUBMIT)
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.confirm_submit(window, cx)),
-                            )
-                    } else {
-                        Button::new("next").primary().label(text::NEXT).on_click(
-                            cx.listener(|this, _, _, cx| this.go_to(this.current + 1, cx)),
-                        )
-                    }),
+                            ),
+                    ),
             )
-            .into_any_element()
+    }
+}
+
+fn screen() -> Div {
+    div().size_full().flex().flex_col().gap_4().p_6()
+}
+
+fn flip(set: &mut BTreeSet<usize>, item: usize) {
+    if !set.remove(&item) {
+        set.insert(item);
+    }
+}
+
+impl Render for Exam {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(finish) = self.finish {
+            self.render_score(finish, cx)
+        } else if self.overview {
+            self.render_overview(cx).into_any_element()
+        } else {
+            self.render_question(cx).into_any_element()
+        }
     }
 }

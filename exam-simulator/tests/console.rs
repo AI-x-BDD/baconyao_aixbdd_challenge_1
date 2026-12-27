@@ -35,7 +35,12 @@ fn click(window: WindowHandle<Root>, id: impl Into<ElementId>, cx: &mut TestAppC
     cx.run_until_parked();
 }
 
-fn label(window: WindowHandle<Root>, id: &'static str, cx: &mut TestAppContext) -> Option<String> {
+fn label(
+    window: WindowHandle<Root>,
+    id: impl Into<ElementId>,
+    cx: &mut TestAppContext,
+) -> Option<String> {
+    let id = id.into();
     cx.update_window(window.into(), |_, window, cx| {
         window.render_frame(cx);
         window
@@ -155,12 +160,13 @@ fn submitting_asks_first_and_then_shows_the_score(cx: &mut TestAppContext) {
     click(window, "start", cx);
     // Correct answers for questions 1 to 7, then one option too few in question 8.
     for option in [1usize, 0, 2, 3, 1, 2, 0, 0] {
-        assert_eq!(label(window, "submit", cx), None);
         click(window, ("option", option), cx);
         click(window, "next", cx);
     }
     click(window, "next", cx);
 
+    assert_eq!(label(window, "submit", cx), None);
+    click(window, "overview", cx);
     click(window, "submit", cx);
     let (_, detail) = cx.pending_prompt().unwrap();
     assert!(
@@ -239,6 +245,7 @@ fn time_up_submits_even_while_the_confirmation_is_open(cx: &mut TestAppContext) 
     for _ in 0..9 {
         click(window, "next", cx);
     }
+    click(window, "overview", cx);
     click(window, "submit", cx);
     pass_time(15 * 60, cx);
 
@@ -258,6 +265,7 @@ fn the_clock_stops_after_submitting(cx: &mut TestAppContext) {
     for _ in 0..9 {
         click(window, "next", cx);
     }
+    click(window, "overview", cx);
     click(window, "submit", cx);
     cx.simulate_prompt_answer("Submit");
     cx.run_until_parked();
@@ -266,5 +274,61 @@ fn the_clock_stops_after_submitting(cx: &mut TestAppContext) {
         label(window, "result", cx)
             .unwrap()
             .starts_with("Not passed")
+    );
+}
+
+#[gpui_kit::test]
+fn the_overview_leads_to_unanswered_and_flagged_questions(cx: &mut TestAppContext) {
+    let window = open(cx);
+    import(window, Some(sample()), cx);
+    click(window, "start", cx);
+    click(window, ("option", 1usize), cx);
+    click(window, "next", cx);
+    click(window, "flag", cx);
+    click(window, "next", cx);
+    click(window, ("option", 2usize), cx);
+    click(window, "flag", cx);
+
+    click(window, "overview", cx);
+    assert_eq!(
+        label(window, "overview-summary", cx).unwrap(),
+        "8 unanswered · 2 flagged"
+    );
+    let items: Vec<_> = (0..4usize)
+        .map(|i| label(window, ("go-to", i), cx).unwrap())
+        .collect();
+    assert_eq!(
+        items,
+        [
+            "1 · Answered",
+            "2 · Unanswered · Flagged",
+            "3 · Answered · Flagged",
+            "4 · Unanswered"
+        ]
+    );
+    pass_time(60, cx);
+    assert_eq!(label(window, "time-left", cx).unwrap(), "Time left 14:00");
+
+    // Going back keeps the place; choosing a number jumps there.
+    click(window, "back", cx);
+    assert!(
+        label(window, "progress", cx)
+            .unwrap()
+            .starts_with("Question 3 of 10")
+    );
+    click(window, "overview", cx);
+    click(window, ("go-to", 1usize), cx);
+    assert!(
+        label(window, "progress", cx)
+            .unwrap()
+            .starts_with("Question 2 of 10")
+    );
+
+    // Unflag it and clear nothing else.
+    click(window, "flag", cx);
+    click(window, "overview", cx);
+    assert_eq!(
+        label(window, "overview-summary", cx).unwrap(),
+        "8 unanswered · 1 flagged"
     );
 }
