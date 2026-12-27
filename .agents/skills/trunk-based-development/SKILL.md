@@ -45,8 +45,8 @@ git branch -a --sort=-committerdate
 
 | 情況 | 做法 |
 |---|---|
-| 單人或很小的團隊，build 快又可靠，且專案允許 | 直接 commit 到 trunk |
-| 需要 review、CI 把關、有 branch protection，或多個 agents 同時寫入 | 短期分支＋PR |
+| 單人或很小的團隊，build 快又可靠，且專案允許 | 直接 commit 到 trunk，或用本機短期分支，測試通過後合併 |
+| 專案要求 review 或 CI 把關、有 branch protection，或多個 agents 同時寫入 | 短期分支＋PR |
 
 拿不定主意時用短期分支，因為比較容易撤回。使用短期分支時：
 
@@ -86,7 +86,7 @@ git branch -a --sort=-committerdate
 4. 整合到 trunk。期間若 trunk 又有新 commit，回到第 1 步。
 5. 確認 trunk 在整合後仍然通過，再刪除短期分支。
 
-由 CI/CD 把關：CI 通過且符合專案的 branch protection，就直接合併，不必再等使用者確認；CI 失敗就不合併，先修好。專案沒有 CI 時，以本機完整的 build 和測試作為關卡，並建議補上 CI。沒有自動化測試時要明說，至少實際執行受影響的功能，並建議補上最小的測試。
+由本機測試把關：與最新的 trunk 同步後，本機完整的 build 和測試通過就直接合併，不必開 PR、等待 CI，也不必再等使用者確認；失敗就不合併，先修好。專案若已設定 branch protection 或必要的 CI 檢查，仍要遵守，不可繞過。沒有自動化測試時要明說，至少實際執行受影響的功能，並建議補上最小的測試。
 
 ### 6. trunk 壞掉時
 

@@ -13,9 +13,9 @@
 | [Feature flags](https://trunkbaseddevelopment.com/feature-flags/) | 用抽象取代散落的 if/else、測試開關組合、移除技術債 |
 | [Branch by abstraction](https://trunkbaseddevelopment.com/branch-by-abstraction/) | 五個步驟與不適用情況 |
 | [Branch for release](https://trunkbaseddevelopment.com/branch-for-release/)、[Release from trunk](https://trunkbaseddevelopment.com/release-from-trunk/) | 發布方式、cherry-pick 方向、從 tag 補開分支 |
-| [Observed habits](https://trunkbaseddevelopment.com/observed-habits/) | 不凍結程式碼、薄的垂直切片、本機 build |
+| [Observed habits](https://trunkbaseddevelopment.com/observed-habits/) | 不凍結程式碼、薄的垂直切片、本機 build；很小的團隊靠這個習慣可以晚點再建 CI |
 | [You're doing it wrong](https://trunkbaseddevelopment.com/youre-doing-it-wrong/) | 常見誤判 |
-| [Continuous integration](https://trunkbaseddevelopment.com/continuous-integration/) | 整合前後都要驗證 |
+| [Continuous integration](https://trunkbaseddevelopment.com/continuous-integration/) | 整合前後都要驗證；超過三人的團隊需要 CI |
 | [DORA: Trunk-based development](https://dora.dev/capabilities/trunk-based-development/) | 每天至少整合一次、三個以下的活躍分支、幾分鐘內修不好就 revert |
 
 ## 來源之間的差異
@@ -32,4 +32,4 @@
 
 ## 本 skill 自行補充的判斷
 
-以下不是來源原文，而是為了讓規則能由 agent 執行：現況檢查指令、「能否在一天內完成」等切片問題、拿不定主意時選短期分支、CI 通過即合併而不另外等待確認、沒有 CI 或測試時的處理、回報格式、接手舊分支的步驟，以及開源與法規情境的說明。
+以下不是來源原文，而是為了讓規則能由 agent 執行：現況檢查指令、「能否在一天內完成」等切片問題、拿不定主意時選短期分支、本機測試通過即合併而不另外等待確認、沒有測試時的處理、回報格式、接手舊分支的步驟，以及開源與法規情境的說明。
