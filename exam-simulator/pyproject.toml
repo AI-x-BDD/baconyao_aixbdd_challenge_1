@@ -1,0 +1,14 @@
+[project]
+name = "exam-simulator"
+version = "0.1.0"
+description = "在本機練習選擇題考試的模擬環境"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+exam-simulator = "exam_simulator.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9.9,<0.10"]
+build-backend = "uv_build"
