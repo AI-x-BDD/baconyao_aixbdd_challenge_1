@@ -1,0 +1,60 @@
+//! Every piece of interface text. Question bank content never belongs here.
+
+use crate::bank::Bank;
+
+pub const APP_NAME: &str = "Exam Simulator";
+pub const QUIT: &str = "Quit Exam Simulator";
+pub const QUESTION_BANK: &str = "Question bank";
+pub const IMPORT: &str = "Import JSON…";
+pub const NO_BANK: &str = "No question bank yet. Import a JSON file to begin.";
+
+pub fn bank_summary(bank: &Bank) -> String {
+    format!(
+        "{} · {} min · pass {}%",
+        count(bank.question_count, "question"),
+        bank.duration_minutes,
+        bank.pass_percent
+    )
+}
+
+pub fn problems_found(count_: usize, file: &str) -> String {
+    format!("{} in {file}", count(count_, "problem"))
+}
+
+fn count(n: usize, noun: &str) -> String {
+    format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
+}
+
+pub fn cannot_read(error: &std::io::Error) -> String {
+    format!("Cannot read the file: {error}")
+}
+pub const NOT_UTF8: &str = "The file must use UTF-8 encoding";
+pub fn invalid_json(error: &serde_json::Error) -> String {
+    format!("Not valid JSON: {error}")
+}
+pub const NOT_AN_OBJECT: &str = "must be an object { … }";
+pub const BANK_NOT_AN_OBJECT: &str = "The top level must be an object { … }";
+pub const DURATION: &str = "durationMinutes must be a whole number greater than 0";
+pub const PASS_PERCENT: &str = "passPercent must be a number from 0 to 100";
+pub const QUESTIONS: &str = "questions must be a list with at least one question";
+pub const TYPE: &str = "type must be \"single\" or \"multiple\"";
+pub const OPTIONS: &str = "options must be a list of at least two texts";
+pub const ANSWER: &str = "answer must be a list of option numbers, such as [1]";
+pub const ANSWER_REPEATED: &str = "answer must not repeat an option number";
+pub const ANSWER_SINGLE: &str = "answer must have exactly one number for a single-choice question";
+
+pub fn required_text(field: &str) -> String {
+    format!("{field} must be text and cannot be blank")
+}
+pub fn optional_text(field: &str) -> String {
+    format!("{field} must be text")
+}
+pub fn answer_range(options: usize) -> String {
+    format!("answer must use numbers from 1 to {options} (the first option is 1)")
+}
+pub fn in_question(number: usize, problem: &str) -> String {
+    format!("Question {number}: {problem}")
+}
+pub fn duplicate_id(id: &str, first: usize) -> String {
+    format!("id \"{id}\" is already used by question {first}")
+}

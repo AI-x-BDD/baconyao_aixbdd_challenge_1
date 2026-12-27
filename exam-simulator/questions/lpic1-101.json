@@ -1,0 +1,77 @@
+{
+  "title": "LPIC-1 101 練習題",
+  "durationMinutes": 15,
+  "passPercent": 65,
+  "questions": [
+    {
+      "id": "101.1-1", "topic": "101.1", "type": "single",
+      "text": "哪個指令會列出系統上的 PCI 裝置？",
+      "options": ["lsmod", "lspci", "lsblk", "lsusb"],
+      "answer": [2],
+      "explanation": "lspci 列出 PCI 裝置。lsmod 列出已載入的核心模組，lsblk 列出區塊裝置，lsusb 列出 USB 裝置。\n參考：https://man7.org/linux/man-pages/man8/lspci.8.html"
+    },
+    {
+      "id": "101.2-1", "topic": "101.2", "type": "single",
+      "text": "在使用 systemd 的系統上，哪個指令只顯示本次開機的核心訊息？",
+      "options": ["journalctl -k", "journalctl -u kernel", "systemctl status", "lsmod"],
+      "answer": [1],
+      "explanation": "journalctl -k（或 --dmesg）只顯示核心訊息，而且預設限定在本次開機。-u 用來篩選 systemd unit，核心不是 unit。\n參考：https://man7.org/linux/man-pages/man1/journalctl.1.html"
+    },
+    {
+      "id": "102.4-1", "topic": "102.4", "type": "single",
+      "text": "在 Debian 系統上，如何查出 /usr/bin/ssh 屬於哪個已安裝的套件？",
+      "options": ["dpkg -L /usr/bin/ssh", "dpkg -s /usr/bin/ssh", "dpkg -S /usr/bin/ssh", "dpkg -i /usr/bin/ssh"],
+      "answer": [3],
+      "explanation": "dpkg -S 由檔案反查套件。-L 列出套件安裝的檔案，-s 顯示套件狀態，-i 安裝套件檔。\n參考：https://man7.org/linux/man-pages/man1/dpkg.1.html"
+    },
+    {
+      "id": "102.5-1", "topic": "102.5", "type": "single",
+      "text": "哪個指令會列出已安裝的 bash 套件所包含的全部檔案？",
+      "options": ["rpm -qf bash", "rpm -qi bash", "rpm -qc bash", "rpm -ql bash"],
+      "answer": [4],
+      "explanation": "rpm -ql 列出套件的檔案。-qf 由檔案反查套件，-qi 顯示套件資訊，-qc 只列出設定檔。\n參考：https://man7.org/linux/man-pages/man8/rpm.8.html"
+    },
+    {
+      "id": "103.1-1", "topic": "103.1", "type": "single",
+      "text": "在 Bash 中執行 EDITOR=vim 後，要讓之後啟動的子程序也能讀到這個變數，應該執行什麼？",
+      "options": ["set EDITOR", "export EDITOR", "env EDITOR", "echo $EDITOR"],
+      "answer": [2],
+      "explanation": "export 把 shell 變數標示為環境變數，之後啟動的子程序才會繼承。\n參考：https://man7.org/linux/man-pages/man1/bash.1.html"
+    },
+    {
+      "id": "103.2-1", "topic": "103.2", "type": "single",
+      "text": "下列指令會輸出什麼？\n\ncut -d: -f1 /etc/passwd",
+      "options": ["每個帳號的 UID", "檔案的第一行", "每個帳號的名稱", "每個帳號的登入 shell"],
+      "answer": [3],
+      "explanation": "-d: 以冒號分隔欄位，-f1 取第一欄；/etc/passwd 的第一欄是帳號名稱。\n參考：https://man7.org/linux/man-pages/man1/cut.1.html"
+    },
+    {
+      "id": "103.4-1", "topic": "103.4", "type": "single",
+      "text": "在 Bash 中，哪個寫法會把 cmd 的標準輸出和標準錯誤都寫入 out.log？",
+      "options": ["cmd > out.log 2>&1", "cmd 2>&1 > out.log", "cmd 2> out.log", "cmd < out.log 2>&1"],
+      "answer": [1],
+      "explanation": "重新導向由左到右處理。先把標準輸出導向檔案，再用 2>&1 讓標準錯誤跟著標準輸出。順序相反時，標準錯誤仍會輸出到原本的標準輸出。\n參考：https://man7.org/linux/man-pages/man1/bash.1.html"
+    },
+    {
+      "id": "103.5-1", "topic": "103.5", "type": "multiple",
+      "text": "哪些指令可以傳送訊號給程序？（選擇兩項）",
+      "options": ["kill", "nice", "pkill", "jobs"],
+      "answer": [1, 3],
+      "explanation": "kill 以 PID 指定程序，pkill 以名稱等條件指定。nice 設定新程序的 nice 值，jobs 列出 shell 的工作。\n參考：https://man7.org/linux/man-pages/man1/pkill.1.html"
+    },
+    {
+      "id": "103.6-1", "topic": "103.6", "type": "single",
+      "text": "目前 shell 的 nice 值是 0。執行 nice cmd（沒有指定數值）時，cmd 的 nice 值是多少？",
+      "options": ["-10", "0", "1", "10"],
+      "answer": [4],
+      "explanation": "nice 沒有指定數值時，預設增加 10。數值越大，優先權越低。\n參考：https://man7.org/linux/man-pages/man1/nice.1.html"
+    },
+    {
+      "id": "104.5-1", "topic": "104.5", "type": "multiple",
+      "text": "不論一般檔案 f 原本的權限為何，哪些指令能讓它的權限變成 rwxr-x---？（選擇兩項）",
+      "options": ["chmod 750 f", "chmod 570 f", "chmod u=rwx,g=rx,o= f", "chmod u+rwx,g+rx f"],
+      "answer": [1, 3],
+      "explanation": "750 對應 rwx、r-x、---。使用 = 會直接設定權限；使用 + 只會增加權限，原本多出的權限仍會保留。\n參考：https://man7.org/linux/man-pages/man1/chmod.1.html"
+    }
+  ]
+}
