@@ -12,7 +12,8 @@ use gpui_kit::{prelude::*, *};
 
 use crate::bank::Bank;
 use crate::report::Report;
-use crate::text;
+use crate::settings::Language;
+use crate::text::{self, Text};
 
 pub struct Exam {
     bank: Rc<Bank>,
@@ -24,7 +25,7 @@ pub struct Exam {
     started: Instant,
     limit: Duration,
     finish: Option<Finish>,
-    exported: Option<Result<String, String>>,
+    exported: Option<Result<Text, Text>>,
     _clock: Task<()>,
 }
 
@@ -114,13 +115,14 @@ impl Exam {
     }
 
     fn confirm_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let language = Language::get(cx);
         let answer = window.prompt(
             PromptLevel::Info,
-            text::CONFIRM_SUBMIT,
-            Some(&text::confirm_detail(self.unanswered())),
+            &text::CONFIRM_SUBMIT.get(language),
+            Some(&text::confirm_detail(self.unanswered()).get(language)),
             &[
-                PromptButton::ok(text::SUBMIT),
-                PromptButton::cancel(text::CANCEL),
+                PromptButton::ok(text::SUBMIT.get(language)),
+                PromptButton::cancel(text::CANCEL.get(language)),
             ],
             cx,
         );
@@ -133,12 +135,13 @@ impl Exam {
         .detach();
     }
 
-    fn report(&self, finish: Finish) -> Report {
-        Report::new(&self.bank, &self.answers, finish == Finish::TimeUp)
+    fn report(&self, finish: Finish, cx: &App) -> Report {
+        let time_up = finish == Finish::TimeUp;
+        Report::new(&self.bank, &self.answers, time_up, Language::get(cx))
     }
 
     fn export(&mut self, finish: Finish, cx: &mut Context<Self>) {
-        let report = self.report(finish);
+        let report = self.report(finish, cx);
         // A slash or colon would not work in a file name.
         let name = format!("{}.pdf", self.bank.title.replace(['/', ':'], "-"));
         let folder = std::env::home_dir().unwrap_or_default();
@@ -160,20 +163,21 @@ impl Exam {
     }
 
     fn render_review(&self, finish: Finish, cx: &mut Context<Self>) -> Div {
-        let report = self.report(finish);
+        let language = Language::get(cx);
+        let report = self.report(finish, cx);
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let color = |good| if good { theme.success } else { theme.danger };
-        let result = text::result(report.passed);
-        let time_up = report.time_up.then_some(text::TIME_UP);
+        let result = report.result;
+        let time_up = report.time_up;
         let mut label = format!("{result}. {}. {}", report.score, report.pass_mark);
-        if let Some(time_up) = time_up {
+        if let Some(time_up) = &time_up {
             label = format!("{time_up} {label}");
         }
         let exported = self.exported.as_ref().map(|exported| {
             let (message, color) = match exported {
-                Ok(message) => (message, muted),
-                Err(message) => (message, theme.danger),
+                Ok(message) => (message.get(language), muted),
+                Err(message) => (message.get(language), theme.danger),
             };
             div()
                 .id("exported")
@@ -181,7 +185,7 @@ impl Exam {
                 .test_support()
                 .aria_label(message.clone())
                 .text_color(color)
-                .child(message.clone())
+                .child(message)
         });
         let questions = report
             .questions
@@ -206,16 +210,16 @@ impl Exam {
                     )
                     .child(question.text)
                     .children(question.options.into_iter().map(|(option, note)| {
-                        div().pl_4().child(option).when(!note.is_empty(), |this| {
-                            this.child(div().text_sm().text_color(muted).child(note))
-                        })
+                        div().pl_4().child(option).children(
+                            note.map(|note| div().text_sm().text_color(muted).child(note)),
+                        )
                     }))
                     .children(question.explanation.map(|explanation| {
                         div()
                             .child(
                                 div()
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child(text::EXPLANATION),
+                                    .child(text::EXPLANATION.get(language)),
                             )
                             .child(explanation)
                     }))
@@ -257,7 +261,7 @@ impl Exam {
                     .child(
                         Button::new("export")
                             .primary()
-                            .label(text::EXPORT)
+                            .label(text::EXPORT.get(language))
                             .on_click(cx.listener(move |this, _, _, cx| this.export(finish, cx))),
                     ),
             )
@@ -297,6 +301,7 @@ impl Exam {
     }
 
     fn render_header(&self, cx: &App) -> impl IntoElement {
+        let language = Language::get(cx);
         let left = self.time_left(cx);
         div()
             .flex()
@@ -310,22 +315,24 @@ impl Exam {
                     .id("time-left")
                     .role(Role::Timer)
                     .test_support()
-                    .aria_label(text::time_left(left))
+                    .aria_label(text::time_left(left).get(language))
                     .flex_shrink_0()
                     .child(text::clock(left)),
             )
     }
 
     fn render_question(&self, cx: &mut Context<Self>) -> Div {
+        let language = Language::get(cx);
         let question = &self.bank.questions[self.current];
         let progress = text::progress(
             self.current + 1,
             self.bank.questions.len(),
             question.multiple,
-        );
+        )
+        .get(language);
         let last = self.current + 1 == self.bank.questions.len();
         let overview = Button::new("overview")
-            .label(text::OVERVIEW)
+            .label(text::OVERVIEW.get(language))
             .on_click(cx.listener(|this, _, _, cx| this.show_overview(cx)));
 
         screen()
@@ -345,7 +352,7 @@ impl Exam {
                     )
                     .child(
                         Checkbox::new("flag")
-                            .label(text::FLAG)
+                            .label(text::FLAG.get(language))
                             .checked(self.flagged.contains(&self.current))
                             .on_change(cx.listener(|this, _, _, cx| this.toggle_flag(cx))),
                     ),
@@ -367,7 +374,7 @@ impl Exam {
                     .justify_between()
                     .child(
                         Button::new("previous")
-                            .label(text::PREVIOUS)
+                            .label(text::PREVIOUS.get(language))
                             .disabled(self.current == 0)
                             .on_click(
                                 cx.listener(|this, _, _, cx| this.go_to(this.current - 1, cx)),
@@ -380,16 +387,22 @@ impl Exam {
                             .flex()
                             .gap_2()
                             .child(overview)
-                            .child(Button::new("next").primary().label(text::NEXT).on_click(
-                                cx.listener(|this, _, _, cx| this.go_to(this.current + 1, cx)),
-                            ))
+                            .child(
+                                Button::new("next")
+                                    .primary()
+                                    .label(text::NEXT.get(language))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.go_to(this.current + 1, cx)
+                                    })),
+                            )
                             .into_any_element()
                     }),
             )
     }
 
     fn render_overview(&self, cx: &mut Context<Self>) -> Div {
-        let summary = text::overview_summary(self.unanswered(), self.flagged.len());
+        let language = Language::get(cx);
+        let summary = text::overview_summary(self.unanswered(), self.flagged.len()).get(language);
         let questions = self.answers.iter().enumerate().map(|(i, chosen)| {
             let (answered, flagged) = (!chosen.is_empty(), self.flagged.contains(&i));
             // Only questions that may need another look get an outline.
@@ -403,7 +416,7 @@ impl Exam {
                     }
                 })
                 .w(rems(13.))
-                .label(text::overview_item(i + 1, answered, flagged))
+                .label(text::overview_item(i + 1, answered, flagged).get(language))
                 .on_click(cx.listener(move |this, _, _, cx| this.go_to(i, cx)))
         });
 
@@ -431,13 +444,13 @@ impl Exam {
                     .justify_between()
                     .child(
                         Button::new("back")
-                            .label(text::BACK)
+                            .label(text::BACK.get(language))
                             .on_click(cx.listener(|this, _, _, cx| this.go_to(this.current, cx))),
                     )
                     .child(
                         Button::new("submit")
                             .primary()
-                            .label(text::SUBMIT)
+                            .label(text::SUBMIT.get(language))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.confirm_submit(window, cx)),
                             ),

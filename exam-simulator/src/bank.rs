@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::text;
+use crate::text::{self, Text};
 
 #[derive(Debug, PartialEq)]
 pub struct Bank {
@@ -25,18 +25,18 @@ pub struct Question {
     pub explanation: Option<String>,
 }
 
-pub fn load(path: &Path) -> Result<Bank, Vec<String>> {
+pub fn load(path: &Path) -> Result<Bank, Vec<Text>> {
     let bytes = std::fs::read(path).map_err(|e| vec![text::cannot_read(&e)])?;
     parse(&bytes)
 }
 
-pub fn parse(bytes: &[u8]) -> Result<Bank, Vec<String>> {
-    let json = std::str::from_utf8(bytes).map_err(|_| vec![text::NOT_UTF8.to_string()])?;
+pub fn parse(bytes: &[u8]) -> Result<Bank, Vec<Text>> {
+    let json = std::str::from_utf8(bytes).map_err(|_| vec![text::NOT_UTF8])?;
     // Some Windows editors put a byte order mark at the start of UTF-8 files.
     let json = json.strip_prefix('\u{feff}').unwrap_or(json);
     let value: Value = serde_json::from_str(json).map_err(|e| vec![text::invalid_json(&e)])?;
     if !value.is_object() {
-        return Err(vec![text::BANK_NOT_AN_OBJECT.to_string()]);
+        return Err(vec![text::BANK_NOT_AN_OBJECT]);
     }
 
     let mut problems = Vec::new();
@@ -46,18 +46,18 @@ pub fn parse(bytes: &[u8]) -> Result<Bank, Vec<String>> {
     }
     let duration = value["durationMinutes"].as_u64().filter(|&m| m > 0);
     if duration.is_none() {
-        problems.push(text::DURATION.to_string());
+        problems.push(text::DURATION);
     }
     let pass = value["passPercent"]
         .as_f64()
         .filter(|p| (0.0..=100.0).contains(p));
     if pass.is_none() {
-        problems.push(text::PASS_PERCENT.to_string());
+        problems.push(text::PASS_PERCENT);
     }
     let questions = value["questions"].as_array().filter(|q| !q.is_empty());
     match questions {
         Some(questions) => problems.extend(check_questions(questions)),
-        None => problems.push(text::QUESTIONS.to_string()),
+        None => problems.push(text::QUESTIONS),
     }
 
     match (title, duration, pass, questions) {
@@ -102,7 +102,7 @@ fn filled_text(value: &Value) -> Option<&str> {
     value.as_str().filter(|s| !s.trim().is_empty())
 }
 
-fn check_questions(questions: &[Value]) -> Vec<String> {
+fn check_questions(questions: &[Value]) -> Vec<Text> {
     let mut problems = Vec::new();
     let mut first_use = HashMap::new();
     for (number, question) in (1..).zip(questions) {
@@ -118,9 +118,9 @@ fn check_questions(questions: &[Value]) -> Vec<String> {
     problems
 }
 
-fn check_question(question: &Value) -> Vec<String> {
+fn check_question(question: &Value) -> Vec<Text> {
     let Some(fields) = question.as_object() else {
-        return vec![text::NOT_AN_OBJECT.to_string()];
+        return vec![text::NOT_AN_OBJECT];
     };
     let mut problems = Vec::new();
     for field in ["id", "text"] {
@@ -135,7 +135,7 @@ fn check_question(question: &Value) -> Vec<String> {
     }
     let kind = question["type"].as_str();
     if !matches!(kind, Some("single" | "multiple")) {
-        problems.push(text::TYPE.to_string());
+        problems.push(text::TYPE);
     }
 
     let options = question["options"]
@@ -143,7 +143,7 @@ fn check_question(question: &Value) -> Vec<String> {
         .filter(|o| o.len() >= 2 && o.iter().all(|v| filled_text(v).is_some()));
     let Some(options) = options else {
         // The answer cannot be checked without valid options.
-        problems.push(text::OPTIONS.to_string());
+        problems.push(text::OPTIONS);
         return problems;
     };
     let answer: Option<Vec<i64>> = question["answer"]
@@ -151,15 +151,15 @@ fn check_question(question: &Value) -> Vec<String> {
         .filter(|a| !a.is_empty())
         .and_then(|a| a.iter().map(Value::as_i64).collect());
     match answer {
-        None => problems.push(text::ANSWER.to_string()),
+        None => problems.push(text::ANSWER),
         Some(a) if a.iter().any(|&n| n < 1 || n > options.len() as i64) => {
             problems.push(text::answer_range(options.len()));
         }
         Some(a) if a.iter().collect::<HashSet<_>>().len() != a.len() => {
-            problems.push(text::ANSWER_REPEATED.to_string());
+            problems.push(text::ANSWER_REPEATED);
         }
         Some(a) if kind == Some("single") && a.len() != 1 => {
-            problems.push(text::ANSWER_SINGLE.to_string());
+            problems.push(text::ANSWER_SINGLE);
         }
         Some(_) => {}
     }

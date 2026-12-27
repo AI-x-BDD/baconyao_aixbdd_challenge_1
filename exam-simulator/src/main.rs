@@ -1,7 +1,16 @@
-use exam_simulator::{console::Console, settings::Settings, text};
+use exam_simulator::{
+    console::Console,
+    settings::{Language, Settings},
+    text,
+};
 use gpui_kit::{component::Theme, *};
 
 actions!(exam_simulator, [Quit]);
+
+fn set_menus(cx: &mut App) {
+    let quit = text::QUIT.get(Language::get(cx));
+    cx.set_menus([Menu::new(text::APP_NAME).items([MenuItem::action(quit, Quit)])]);
+}
 
 fn main() {
     gpui_kit::application()
@@ -12,7 +21,9 @@ fn main() {
                 .unwrap_or_default()
                 .join("Library/Application Support/Exam Simulator/settings.json");
             Settings::load(&file).apply(cx);
+            set_menus(cx);
             cx.observe_global::<Settings>(move |cx| {
+                set_menus(cx);
                 if let Err(error) = Settings::get(cx).save(&file) {
                     eprintln!("cannot save {}: {error}", file.display());
                 }
@@ -21,7 +32,6 @@ fn main() {
 
             cx.on_action(|_: &Quit, cx| cx.quit());
             cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
-            cx.set_menus([Menu::new(text::APP_NAME).items([MenuItem::action(text::QUIT, Quit)])]);
             cx.on_window_closed(|cx, _| cx.quit()).detach();
 
             let bounds = Bounds::centered(None, size(px(900.), px(680.)), cx);

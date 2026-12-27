@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use exam_simulator::bank::{Bank, Question};
 use exam_simulator::score::Score;
+use exam_simulator::settings::Language;
 use exam_simulator::text;
 
 /// A bank whose questions all have the answer A and C.
@@ -47,6 +48,12 @@ fn a_near_miss_does_not_look_like_a_pass() {
     // 1299 of 2000 is 64.95%, which would round up to 65%.
     let near = score(1299, 2000, 65.0);
     assert!(!near.passed);
-    assert_eq!(text::score(&near), "64.9% · 1299 of 2000 correct");
-    assert_eq!(text::score(&score(2, 3, 65.0)), "66.6% · 2 of 3 correct");
+    assert_eq!(
+        text::score(&near).get(Language::English),
+        "64.9% · 1299 of 2000 correct"
+    );
+    assert_eq!(
+        text::score(&score(2, 3, 65.0)).get(Language::English),
+        "66.6% · 2 of 3 correct"
+    );
 }

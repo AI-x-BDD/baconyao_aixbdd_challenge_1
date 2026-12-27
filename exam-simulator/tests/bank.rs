@@ -1,6 +1,8 @@
 use std::path::Path;
 
 use exam_simulator::bank::{Bank, Question, load, parse};
+use exam_simulator::settings::Language;
+use exam_simulator::text::Text;
 use serde_json::{Value, json};
 
 fn valid() -> Value {
@@ -13,8 +15,12 @@ fn valid() -> Value {
     })
 }
 
+fn english(problems: Vec<Text>) -> Vec<String> {
+    problems.iter().map(|p| p.get(Language::English)).collect()
+}
+
 fn problems(bank: &Value) -> Vec<String> {
-    parse(bank.to_string().as_bytes()).expect_err(&format!("accepted {bank}"))
+    english(parse(bank.to_string().as_bytes()).expect_err(&format!("accepted {bank}")))
 }
 
 #[test]
@@ -53,10 +59,12 @@ fn valid_bank_with_or_without_byte_order_mark() {
 
 #[test]
 fn unreadable_files() {
-    assert!(load(Path::new("no-such-file.json")).unwrap_err()[0].starts_with("Cannot read"));
-    assert!(parse(b"\"\xff\"").unwrap_err()[0].contains("UTF-8"));
-    assert!(parse(b"{\n\"title\" \"x\"}").unwrap_err()[0].contains("line 2"));
-    assert!(parse(b"[]").unwrap_err()[0].contains("top level"));
+    assert!(
+        english(load(Path::new("no-such-file.json")).unwrap_err())[0].starts_with("Cannot read")
+    );
+    assert!(english(parse(b"\"\xff\"").unwrap_err())[0].contains("UTF-8"));
+    assert!(english(parse(b"{\n\"title\" \"x\"}").unwrap_err())[0].contains("line 2"));
+    assert!(english(parse(b"[]").unwrap_err())[0].contains("top level"));
 }
 
 #[test]

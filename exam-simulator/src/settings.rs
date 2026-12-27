@@ -13,6 +13,7 @@ use crate::text;
 pub struct Settings {
     pub font_size: FontSize,
     pub appearance: Appearance,
+    pub language: Language,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -32,6 +33,13 @@ pub enum Appearance {
     Dark,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub enum Language {
+    #[default]
+    English,
+    TraditionalChinese,
+}
+
 impl FontSize {
     const ALL: [Self; 4] = [Self::Small, Self::Medium, Self::Large, Self::ExtraLarge];
 
@@ -47,6 +55,14 @@ impl FontSize {
 
 impl Appearance {
     const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
+}
+
+impl Language {
+    const ALL: [Self; 2] = [Self::English, Self::TraditionalChinese];
+
+    pub fn get(cx: &App) -> Self {
+        Settings::get(cx).language
+    }
 }
 
 impl Global for Settings {}
@@ -85,6 +101,10 @@ impl Settings {
             Appearance::Dark => Theme::change(ThemeMode::Dark, None, cx),
         }
         Theme::update(cx, |theme| theme.font_size = self.font_size.pixels());
+        gpui_kit::component::set_locale(match self.language {
+            Language::English => "en",
+            Language::TraditionalChinese => "zh-TW",
+        });
         cx.refresh_windows();
     }
 
@@ -100,29 +120,37 @@ impl Settings {
             .rounded(cx.theme().radius)
             .child(row(
                 "font-size",
-                text::FONT_SIZE,
+                text::FONT_SIZE.get(self.language),
                 FontSize::ALL,
                 self.font_size,
-                text::font_size,
+                |choice| text::font_size(choice).get(self.language),
                 |settings, value| settings.font_size = value,
             ))
             .child(row(
                 "appearance",
-                text::APPEARANCE,
+                text::APPEARANCE.get(self.language),
                 Appearance::ALL,
                 self.appearance,
-                text::appearance,
+                |choice| text::appearance(choice).get(self.language),
                 |settings, value| settings.appearance = value,
+            ))
+            .child(row(
+                "language",
+                text::LANGUAGE.get(self.language),
+                Language::ALL,
+                self.language,
+                |choice| text::language(choice).get(self.language),
+                |settings, value| settings.language = value,
             ))
     }
 }
 
 fn row<T: Copy + PartialEq + 'static, const N: usize>(
     id: &'static str,
-    label: &'static str,
+    label: String,
     choices: [T; N],
     current: T,
-    name: impl Fn(T) -> &'static str,
+    name: impl Fn(T) -> String,
     set: impl Fn(&mut Settings, T) + 'static,
 ) -> impl IntoElement {
     div()

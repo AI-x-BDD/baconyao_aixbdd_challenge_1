@@ -8,6 +8,7 @@ use typst_as_lib::TypstEngine;
 
 use crate::bank::Bank;
 use crate::score::Score;
+use crate::settings::Language;
 use crate::text;
 
 /// Latin text, Chinese, then a wide fallback for other scripts. All ship with macOS.
@@ -20,9 +21,11 @@ const FONTS: [&str; 3] = [
 pub struct Report {
     pub title: String,
     pub passed: bool,
-    pub time_up: bool,
+    pub result: String,
+    pub time_up: Option<String>,
     pub score: String,
     pub pass_mark: String,
+    pub explanation_label: String,
     pub questions: Vec<Reviewed>,
 }
 
@@ -30,28 +33,35 @@ pub struct Reviewed {
     pub correct: bool,
     pub heading: String,
     pub text: String,
-    /// Each option with a note about the person's choice, empty when there is none.
-    pub options: Vec<(String, &'static str)>,
+    /// Each option with a note about the person's choice.
+    pub options: Vec<(String, Option<String>)>,
     pub explanation: Option<String>,
 }
 
 impl Report {
-    pub fn new(bank: &Bank, answers: &[BTreeSet<usize>], time_up: bool) -> Self {
+    pub fn new(
+        bank: &Bank,
+        answers: &[BTreeSet<usize>],
+        time_up: bool,
+        language: Language,
+    ) -> Self {
         let score = Score::new(bank, answers);
         let questions = (1..).zip(bank.questions.iter().zip(answers));
         Self {
             title: bank.title.clone(),
             passed: score.passed,
-            time_up,
-            score: text::score(&score),
-            pass_mark: text::pass_mark(bank.pass_percent),
+            result: text::result(score.passed).get(language),
+            time_up: time_up.then(|| text::TIME_UP.get(language)),
+            score: text::score(&score).get(language),
+            pass_mark: text::pass_mark(bank.pass_percent).get(language),
+            explanation_label: text::EXPLANATION.get(language),
             questions: questions
                 .map(|(number, (question, chosen))| {
                     let correct = question.answer == *chosen;
                     let options = question.options.iter().enumerate();
                     Reviewed {
                         correct,
-                        heading: text::reviewed(number, correct, chosen.is_empty()),
+                        heading: text::reviewed(number, correct, chosen.is_empty()).get(language),
                         text: question.text.clone(),
                         options: options
                             .map(|(i, option)| {
@@ -59,7 +69,7 @@ impl Report {
                                     chosen.contains(&i),
                                     question.answer.contains(&i),
                                 );
-                                (option.clone(), note)
+                                (option.clone(), note.map(|note| note.get(language)))
                             })
                             .collect(),
                         explanation: question.explanation.clone(),
@@ -101,7 +111,7 @@ impl Report {
                     .map(|(option, note)| {
                         dict([
                             ("text", option.as_str().into_value()),
-                            ("note", (*note).into_value()),
+                            ("note", note.as_deref().unwrap_or_default().into_value()),
                         ])
                     })
                     .collect();
@@ -121,15 +131,18 @@ impl Report {
                 ])
             })
             .collect();
-        let time_up = if self.time_up { text::TIME_UP } else { "" };
+        let time_up = self.time_up.as_deref().unwrap_or_default();
         [
             ("title", self.title.as_str().into_value()),
             ("passed", self.passed.into_value()),
-            ("result", text::result(self.passed).into_value()),
+            ("result", self.result.as_str().into_value()),
             ("time_up", time_up.into_value()),
             ("score", self.score.as_str().into_value()),
             ("pass_mark", self.pass_mark.as_str().into_value()),
-            ("explanation_label", text::EXPLANATION.into_value()),
+            (
+                "explanation_label",
+                self.explanation_label.as_str().into_value(),
+            ),
             ("questions", questions.into_value()),
         ]
         .into_iter()

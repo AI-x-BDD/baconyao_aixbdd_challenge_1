@@ -13,8 +13,8 @@ use gpui_kit::{prelude::*, *};
 
 use crate::bank::{self, Bank};
 use crate::exam::Exam;
-use crate::settings::Settings;
-use crate::text;
+use crate::settings::{Language, Settings};
+use crate::text::{self, Text};
 
 pub struct Console {
     import: Import,
@@ -26,7 +26,7 @@ pub struct Console {
 enum Import {
     None,
     Loaded(Rc<Bank>),
-    Failed { file: String, problems: Vec<String> },
+    Failed { file: String, problems: Vec<Text> },
 }
 
 impl Console {
@@ -76,6 +76,7 @@ impl Console {
     }
 
     fn render_start(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let language = Language::get(cx);
         let valid = self.chosen_minutes(cx).is_some();
         div()
             .flex()
@@ -86,10 +87,11 @@ impl Console {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(text::MINUTES)
+                    .child(text::MINUTES.get(language))
                     .child(
                         div().flex().w(rems(10.)).child(
-                            NumberInput::new(&self.minutes).accessibility_label(text::MINUTES),
+                            NumberInput::new(&self.minutes)
+                                .accessibility_label(text::MINUTES.get(language)),
                         ),
                     )
                     .when(!valid, |this| {
@@ -98,16 +100,16 @@ impl Console {
                                 .id("invalid-minutes")
                                 .role(Role::Alert)
                                 .test_support()
-                                .aria_label(text::INVALID_MINUTES)
+                                .aria_label(text::INVALID_MINUTES.get(language))
                                 .text_color(cx.theme().danger)
-                                .child(text::INVALID_MINUTES),
+                                .child(text::INVALID_MINUTES.get(language)),
                         )
                     }),
             )
             .child(
                 Button::new("start")
                     .primary()
-                    .label(text::START)
+                    .label(text::START.get(language))
                     .disabled(!valid)
                     .on_click(cx.listener(|this, _, _, cx| this.start(cx))),
             )
@@ -136,6 +138,7 @@ impl Console {
 impl Render for Console {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let settings = Settings::get(cx);
+        let language = settings.language;
         window.set_rem_size(settings.font_size.pixels());
         let content = match &self.exam {
             Some(exam) => exam.clone().into_any_element(),
@@ -151,7 +154,7 @@ impl Render for Console {
                 div().flex().justify_end().px_6().pt_4().child(
                     Button::new("settings")
                         .ghost()
-                        .label(text::SETTINGS)
+                        .label(text::SETTINGS.get(language))
                         .toggled(self.settings_open)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.settings_open = !this.settings_open;
@@ -168,6 +171,7 @@ impl Render for Console {
 
 impl Console {
     fn render_start_screen(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let language = Language::get(cx);
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
         let status = |label: String| {
@@ -178,11 +182,11 @@ impl Console {
                 .aria_label(label)
         };
         let result = match &self.import {
-            Import::None => status(text::NO_BANK.into())
+            Import::None => status(text::NO_BANK.get(language))
                 .text_color(muted)
-                .child(text::NO_BANK),
+                .child(text::NO_BANK.get(language)),
             Import::Loaded(bank) => {
-                let summary = text::bank_summary(bank);
+                let summary = text::bank_summary(bank).get(language);
                 status(format!("{}, {summary}", bank.title))
                     .child(
                         div()
@@ -192,7 +196,8 @@ impl Console {
                     .child(div().text_color(muted).child(summary))
             }
             Import::Failed { file, problems } => {
-                let heading = text::problems_found(problems.len(), file);
+                let problems: Vec<_> = problems.iter().map(|p| p.get(language)).collect();
+                let heading = text::problems_found(problems.len(), file).get(language);
                 status(format!("{heading}. {}", problems.join(". ")))
                     .child(
                         div()
@@ -200,7 +205,7 @@ impl Console {
                             .text_color(danger)
                             .child(heading),
                     )
-                    .children(problems.iter().map(|p| div().child(p.clone())))
+                    .children(problems.into_iter().map(|p| div().child(p)))
             }
         };
 
@@ -219,12 +224,12 @@ impl Console {
                         div()
                             .text_lg()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(text::QUESTION_BANK),
+                            .child(text::QUESTION_BANK.get(language)),
                     )
                     .child(
                         Button::new("import")
                             .when(!matches!(self.import, Import::Loaded(_)), |b| b.primary())
-                            .label(text::IMPORT)
+                            .label(text::IMPORT.get(language))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.choose_file(window, cx)),
                             ),

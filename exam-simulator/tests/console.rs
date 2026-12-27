@@ -399,3 +399,42 @@ fn settings_can_change_during_the_exam(cx: &mut TestAppContext) {
     assert_eq!(chosen(window, cx), ["lspci"]);
     assert_eq!(label(window, "time-left", cx).unwrap(), "Time left 14:00");
 }
+
+#[gpui_kit::test]
+fn the_language_switches_the_interface_but_not_the_questions(cx: &mut TestAppContext) {
+    let window = open(cx);
+    let broken = std::env::temp_dir().join(format!("exam-language-{}.json", std::process::id()));
+    std::fs::write(&broken, "[]").unwrap();
+    import(window, Some(broken.clone()), cx);
+    std::fs::remove_file(&broken).unwrap();
+    assert!(status(window, cx).ends_with("The top level must be an object { … }"));
+
+    // Text that is already on screen switches too.
+    click(window, "settings", cx);
+    click(window, ("language", 1usize), cx);
+    assert!(status(window, cx).ends_with("最外層必須是物件 { … }"));
+
+    import(window, Some(sample()), cx);
+    assert_eq!(
+        status(window, cx),
+        "LPIC-1 101 練習題, 10 題 · 及格標準 65%"
+    );
+    click(window, "start", cx);
+    assert_eq!(
+        label(window, "progress", cx).unwrap(),
+        "第 1 題，共 10 題 · 單選"
+    );
+    assert_eq!(
+        label(window, ("option", 1usize), cx).as_deref(),
+        Some("lspci")
+    );
+
+    click(window, "overview", cx);
+    click(window, "submit", cx);
+    let (message, detail) = cx.pending_prompt().unwrap();
+    assert_eq!(message, "確定要交卷嗎？");
+    assert_eq!(detail, "還有 10 題未作答。交卷後不能再修改答案。");
+    cx.simulate_prompt_answer("交卷");
+    cx.run_until_parked();
+    assert!(label(window, "result", cx).unwrap().starts_with("不及格"));
+}
