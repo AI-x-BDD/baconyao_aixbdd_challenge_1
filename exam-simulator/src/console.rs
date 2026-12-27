@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme as _, button::*, scroll::ScrollableElement
 use gpui_kit::{prelude::*, *};
 
 use crate::bank::{self, Bank};
-use crate::exam::{Exam, Exit};
+use crate::exam::Exam;
 use crate::text;
 
 #[derive(Default)]
@@ -48,13 +48,7 @@ impl Console {
             return;
         };
         let bank = bank.clone();
-        let exam = cx.new(|_| Exam::new(bank));
-        cx.subscribe(&exam, |this, _, _: &Exit, cx| {
-            this.exam = None;
-            cx.notify();
-        })
-        .detach();
-        self.exam = Some(exam);
+        self.exam = Some(cx.new(|_| Exam::new(bank)));
         cx.notify();
     }
 

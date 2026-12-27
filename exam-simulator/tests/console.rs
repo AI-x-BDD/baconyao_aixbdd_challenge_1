@@ -148,19 +148,35 @@ fn answers_are_kept_while_moving_between_questions(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_last_question_leads_back_to_the_start_screen(cx: &mut TestAppContext) {
+fn submitting_asks_first_and_then_shows_the_score(cx: &mut TestAppContext) {
     let window = open(cx);
     import(window, Some(sample()), cx);
     click(window, "start", cx);
-    click(window, ("option", 0usize), cx);
-    for _ in 0..9 {
+    // Correct answers for questions 1 to 7, then one option too few in question 8.
+    for option in [1usize, 0, 2, 3, 1, 2, 0, 0] {
+        assert_eq!(label(window, "submit", cx), None);
+        click(window, ("option", option), cx);
         click(window, "next", cx);
     }
-    assert_eq!(label(window, "next", cx), None);
-    click(window, "exit", cx);
-    assert!(status(window, cx).starts_with("LPIC-1 101"));
+    click(window, "next", cx);
 
-    // A new exam starts without the old answers.
-    click(window, "start", cx);
-    assert_eq!(chosen(window, cx), [""; 0]);
+    click(window, "submit", cx);
+    let (_, detail) = cx.pending_prompt().unwrap();
+    assert!(
+        detail.starts_with("2 questions are unanswered."),
+        "{detail}"
+    );
+    cx.simulate_prompt_answer("Cancel");
+    cx.run_until_parked();
+    assert_eq!(label(window, "result", cx), None);
+
+    click(window, "submit", cx);
+    cx.simulate_prompt_answer("Submit");
+    cx.run_until_parked();
+    assert_eq!(
+        label(window, "result", cx).unwrap(),
+        "Passed. 70% · 7 of 10 correct. Pass mark: 65%"
+    );
+    // The answers can no longer be changed.
+    assert_eq!(label(window, "previous", cx), None);
 }

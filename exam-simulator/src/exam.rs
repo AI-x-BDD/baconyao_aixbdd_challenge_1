@@ -1,4 +1,4 @@
-//! The exam screen: one question at a time, with answers kept while moving.
+//! The exam screen: one question at a time, then the score.
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -10,19 +10,16 @@ use gpui_kit::component::{
 use gpui_kit::{prelude::*, *};
 
 use crate::bank::Bank;
+use crate::score::Score;
 use crate::text;
-
-/// Emitted when the person leaves the exam.
-pub struct Exit;
 
 pub struct Exam {
     bank: Rc<Bank>,
     current: usize,
     /// Chosen option indexes for each question.
     answers: Vec<BTreeSet<usize>>,
+    submitted: bool,
 }
-
-impl EventEmitter<Exit> for Exam {}
 
 impl Exam {
     pub fn new(bank: Rc<Bank>) -> Self {
@@ -31,6 +28,7 @@ impl Exam {
             bank,
             current: 0,
             answers,
+            submitted: false,
         }
     }
 
@@ -50,6 +48,71 @@ impl Exam {
             chosen.insert(option);
         }
         cx.notify();
+    }
+
+    fn confirm_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let unanswered = self.answers.iter().filter(|a| a.is_empty()).count();
+        let answer = window.prompt(
+            PromptLevel::Info,
+            text::CONFIRM_SUBMIT,
+            Some(&text::confirm_detail(unanswered)),
+            &[
+                PromptButton::ok(text::SUBMIT),
+                PromptButton::cancel(text::CANCEL),
+            ],
+            cx,
+        );
+        cx.spawn(async move |this, cx| {
+            if answer.await == Ok(0) {
+                this.update(cx, |this, cx| {
+                    this.submitted = true;
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    fn render_score(&self, cx: &App) -> AnyElement {
+        let score = Score::new(&self.bank, &self.answers);
+        let theme = cx.theme();
+        let color = if score.passed {
+            theme.success
+        } else {
+            theme.danger
+        };
+        let result = text::result(score.passed);
+        let details = text::score(&score);
+        let pass_mark = text::pass_mark(self.bank.pass_percent);
+
+        div()
+            .id("result")
+            .role(Role::Status)
+            .test_support()
+            .aria_label(format!("{result}. {details}. {pass_mark}"))
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_6()
+            .child(
+                div()
+                    .pb_2()
+                    .text_lg()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(self.bank.title.clone()),
+            )
+            .child(
+                div()
+                    .text_2xl()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(color)
+                    .child(result),
+            )
+            .child(details)
+            .child(div().text_color(theme.muted_foreground).child(pass_mark))
+            .into_any_element()
     }
 
     fn options(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -80,6 +143,10 @@ impl Exam {
 
 impl Render for Exam {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.submitted {
+            return self.render_score(cx);
+        }
+
         let question = &self.bank.questions[self.current];
         let progress = text::progress(
             self.current + 1,
@@ -121,9 +188,6 @@ impl Render for Exam {
                     // Each question starts at the top.
                     .id(("question-scroll", self.current)),
             )
-            .when(last, |this| {
-                this.child(div().text_color(muted).child(text::ANSWERS_NOT_KEPT))
-            })
             .child(
                 div()
                     .flex()
@@ -137,14 +201,18 @@ impl Render for Exam {
                             ),
                     )
                     .child(if last {
-                        Button::new("exit")
-                            .label(text::BACK_TO_START)
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(Exit)))
+                        Button::new("submit")
+                            .primary()
+                            .label(text::SUBMIT)
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.confirm_submit(window, cx)),
+                            )
                     } else {
                         Button::new("next").primary().label(text::NEXT).on_click(
                             cx.listener(|this, _, _, cx| this.go_to(this.current + 1, cx)),
                         )
                     }),
             )
+            .into_any_element()
     }
 }

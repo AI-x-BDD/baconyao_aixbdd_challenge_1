@@ -1,6 +1,6 @@
 //! Loads a JSON question bank and reports every problem at once.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use serde_json::Value;
@@ -20,6 +20,8 @@ pub struct Question {
     pub text: String,
     pub options: Vec<String>,
     pub multiple: bool,
+    /// Indexes into `options`; the file counts from 1.
+    pub answer: BTreeSet<usize>,
 }
 
 pub fn load(path: &Path) -> Result<Bank, Vec<String>> {
@@ -84,6 +86,13 @@ fn to_question(question: &Value) -> Question {
             .map(text)
             .collect(),
         multiple: question["type"] == "multiple",
+        answer: question["answer"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_u64)
+            .map(|n| n as usize - 1)
+            .collect(),
     }
 }
 

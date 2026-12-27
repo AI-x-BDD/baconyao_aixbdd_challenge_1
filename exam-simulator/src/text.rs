@@ -1,6 +1,7 @@
 //! Every piece of interface text. Question bank content never belongs here.
 
 use crate::bank::Bank;
+use crate::score::Score;
 
 pub const APP_NAME: &str = "Exam Simulator";
 pub const QUIT: &str = "Quit Exam Simulator";
@@ -10,9 +11,35 @@ pub const NO_BANK: &str = "No question bank yet. Import a JSON file to begin.";
 pub const START: &str = "Start exam";
 pub const PREVIOUS: &str = "Previous";
 pub const NEXT: &str = "Next";
-pub const BACK_TO_START: &str = "Back to start";
-pub const ANSWERS_NOT_KEPT: &str =
-    "This is the last question. Your answers are not kept when you go back to start.";
+pub const SUBMIT: &str = "Submit";
+pub const CANCEL: &str = "Cancel";
+pub const CONFIRM_SUBMIT: &str = "Submit the exam?";
+
+pub fn confirm_detail(unanswered: usize) -> String {
+    let unanswered = match unanswered {
+        0 => "You answered every question.".to_string(),
+        1 => "1 question is unanswered.".to_string(),
+        n => format!("{n} questions are unanswered."),
+    };
+    format!("{unanswered} You cannot change your answers after submitting.")
+}
+
+pub fn result(passed: bool) -> &'static str {
+    if passed { "Passed" } else { "Not passed" }
+}
+
+pub fn score(score: &Score) -> String {
+    let tenths = score.percent_tenths();
+    let percent = match tenths % 10 {
+        0 => (tenths / 10).to_string(),
+        rest => format!("{}.{rest}", tenths / 10),
+    };
+    format!("{percent}% · {} of {} correct", score.correct, score.total)
+}
+
+pub fn pass_mark(percent: f64) -> String {
+    format!("Pass mark: {percent}%")
+}
 
 pub fn progress(number: usize, total: usize, multiple: bool) -> String {
     let kind = if multiple {
